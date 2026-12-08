@@ -568,14 +568,16 @@ function gdur(v){v=String(v).toLowerCase();let m=v.match(/(\d+):(\d{2})/);if(m)r
  if(hit)return Math.round(tot);const n=gnum(v);if(n==null)return null;return Math.round(n>1440?n/60:n>24?n:n*60)}
 function gdate(v){v=String(v);let m=v.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
  m=v.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);if(m)return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);return null}
+// Datum/Uhrzeit aus einem Wert entfernen, damit z. B. „58 Anzahl/Min. · 09.12.2026, 07:00“ nur 58 liefert
+const noDT=v=>String(v).replace(/\d{4}-\d{1,2}-\d{1,2}(T[\d:.]+Z?)?/g,' ').replace(/\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/g,' ').replace(/\d{1,2}\.\s?[a-zä]{3,}\.?\s?\d{4}/gi,' ').replace(/\d{1,2}:\d{2}(:\d{2})?(\s?(uhr|am|pm))?/gi,' ');
 function importHealth(tx){
  tx=String(tx||'');if(!/schlaf|ruhepuls|schritte/i.test(tx)){toast('Keine Garmin-Daten gefunden');return false}
  let d=today();const o={};
- for(const ln of tx.split(/\r?\n|;/)){const m=ln.match(/^\s*([a-zäöüß ]+?)\s*[:=]\s*(.*)$/i);if(!m)continue;const k=m[1].toLowerCase(),v=m[2];
+ for(const ln of tx.split(/\r?\n|;/)){const m=ln.match(/^[^a-zäöüß]*([a-zäöüß ]+?)\s*[:=]\s*(.*)$/i);if(!m)continue;const k=m[1].toLowerCase(),v=m[2],vn=noDT(v);
   if(k.startsWith('datum'))d=gdate(v)||d;
   else if(k.startsWith('schlaf')){const x=gdur(v);if(x>0&&x<1440)o.sleep=x}
-  else if(k.includes('puls')){const x=gnum(v);if(x>20&&x<200)o.rhr=Math.round(x)}
-  else if(k.startsWith('schritt')){const x=gnum(v);if(x>0)o.steps=Math.round(x)}}
+  else if(k.includes('puls')){const x=gnum(vn);if(x>20&&x<200)o.rhr=Math.round(x)}
+  else if(k.startsWith('schritt')){const x=gnum(vn);if(x>0)o.steps=Math.round(x)}}
  if(!Object.keys(o).length){toast('Werte leer – Kurzbefehl prüfen');return false}
  const cur={...(S.health[d]||{}),date:d};
  if(o.sleep)cur.sleep=o.sleep;if(o.rhr)cur.rhr=o.rhr;if(o.steps)cur.steps=Math.max(o.steps,cur.steps||0);cur.at=Date.now();
