@@ -73,6 +73,11 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .set.done .chk{background:var(--c);border-color:var(--c);color:#fff;animation:pop .35s}
 .set.done input{opacity:.8;font-weight:700}
 .pr{position:absolute;right:62px;top:-8px;background:var(--gold);color:#111;font:800 italic 13px 'Barlow Condensed',sans-serif;padding:1px 8px;border-radius:999px}
+.mus{display:flex;align-items:center;gap:12px;margin-top:10px;font-size:14px;line-height:1.35}
+.body{width:108px;height:110px;flex:none}
+.body .bb,.body .m0{fill:color-mix(in srgb,var(--ink) 17%,var(--card))}
+.body .m2{fill:#e3203a}.body .m1{fill:#f08a97}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}.dot.m2{background:#e3203a}.dot.m1{background:#f08a97}
 @keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 </style>
 
@@ -221,7 +226,7 @@ function stats(v){const n=Object.values(S.sessions).filter(trained).length;
  return `<div class="stats"><div class="stat"><b>${weekCount()}/5</b><span>diese Woche</span></div><div class="stat"><b>${n}</b><span>Workouts gesamt</span></div><div class="stat"><b>${v>=1000?fk(Math.round(v/100)/10)+'t':fk(v)}</b><span>${v>=1000?'Tonnen':'kg'} heute</span></div></div>`}
 function exCard(e,t,s,idx,cur){
  const o=s&&s.sets&&s.sets[e.id]||{},sg=suggest(e,t),pb=prevBest(e.id,t),fin=setsOf(s,e.id).length>=e.sets;
- let h=`<div class="ex${cur?' cur':''}${fin?' fin':''}"><div class="exh"><span class="no">${fin?'✓':idx+1}</span><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.</span></div>${cur?'<span class="now">Jetzt dran</span>':''}</div>
+ let h=`<div class="ex${cur?' cur':''}${fin?' fin':''}"><div class="exh"><span class="no">${fin?'✓':idx+1}</span><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.</span></div>${cur?'<span class="now">Jetzt dran</span>':''}</div>${musRow(e)}
  <div class="last">${sg.last?`Letztes Mal (${nice(sg.date)}): <b>${esc(sg.last)}</b>`:'Erstes Mal: such dir ein Gewicht, das du sauber schaffst.'}</div>${sg.txt&&!fin?`<div class="sug">${esc(sg.txt)}</div>`:''}`;
  for(let i=0;i<e.sets;i++){
   const d=o[i],k=t+'|'+e.id+'|'+i,dr=draft[k]||{},isPr=d&&pb!==null&&d.kg>pb;
@@ -247,6 +252,77 @@ function doSet(exId,i){
  }
  msg='';cur.sets[exId]=o;cur.updated=Date.now();S.sessions[t]=cur;render();save('sessions',t,cur);
  if(!before&&ex.every(x=>setsOf(cur,x.id).length>=x.sets)){stopTimer();confetti();toast('Workout geschafft!')}
+}
+
+/* ---------- Muskel-Abbildung ---------- */
+// Linke Körperhälfte (Betrachter), wird gespiegelt. f = Vorderseite, b = Rückseite.
+const BODY={
+ f:{head:'<ellipse cx="50" cy="13" rx="8.5" ry="10.5"/>',neck:'<path d="M45 22h10v7H45z"/>',hand:'<ellipse cx="19.5" cy="94" rx="3.6" ry="5.5" transform="rotate(14 19.5 94)"/>',knee:'<ellipse cx="41.5" cy="136.5" rx="4" ry="3.5"/>',foot:'<ellipse cx="41" cy="177" rx="4.5" ry="3"/>',hip:'<path d="M49.5 82 42 84 40 90 49.5 91Z"/>'},
+ b:{head:'<ellipse cx="50" cy="13" rx="8.5" ry="10.5"/>',hand:'<ellipse cx="19.5" cy="94" rx="3.6" ry="5.5" transform="rotate(14 19.5 94)"/>',knee:'<ellipse cx="41.5" cy="138.5" rx="4" ry="2.6"/>',foot:'<ellipse cx="41" cy="177" rx="4.5" ry="3"/>'}
+};
+const MSH={
+ f:{
+  deltF:'<path d="M37 30C30 30 25 34 24.5 41c0 3 1 6 2.5 8 2-5 5-8 9-9.5Z"/>',
+  chest:'<path d="M49.5 32C43 31 38 31.5 36 35.5c-1.5 4-1 9 1.5 12.5 3 3 8 3.5 12 2Z"/>',
+  biceps:'<path d="M26.5 50c-3 4-4 10-3.5 15 .5 2 2.5 3 4.5 2 3-3 4.5-9 4-15-.5-2-3-3.5-5-2Z"/>',
+  fore:'<path d="M23 69c-3 5-5 12-4.5 18 1 1.5 3 1.5 4 0 2.5-5 4.5-11 5-17-1-2.5-3.5-3-4.5-1Z"/>',
+  abs:'<rect x="43.5" y="53" width="5.5" height="7" rx="1.5"/><rect x="43.5" y="61.5" width="5.5" height="7" rx="1.5"/><rect x="43.5" y="70" width="5.5" height="7" rx="1.5"/><path d="M43.5 78.5h5.5v8c-2.5 0-5.5-2-5.5-4Z"/>',
+  obl:'<path d="M41.5 53c-3 4-4 10-3.5 17 .5 5 2 9 4 12V53Z"/>',
+  quad:'<path d="M48.5 92C42 90 37 93 36 100c-1.5 10 0 22 3 32 2 1.5 5 1.5 7 0 2-9 3-22 2.5-40Z"/>',
+  calfF:'<path d="M38.5 141c-2 5-2.5 14-1 22 1 2 4 2 5 0 1.5-7 1.5-15 0-22-1-1.5-3-1.5-4 0Z"/>'
+ },
+ b:{
+  traps:'<path d="M50 22C47 27 42 29 36 31c3 3 8 7 14 17Z"/>',
+  deltR:'<path d="M35 31C29 31 25 35 24.5 41c0 3 1 6 2.5 8 2-5 6-8 10-9-.5-3-1-6-2-9Z"/>',
+  mid:'<path d="M49.5 50 38 39c-1.5 4-1 9 1 13 3 2 7 3 10.5 3Z"/>',
+  lats:'<path d="M38 52c-2 6-1.5 14 1 21 2 4 4.5 6 6 7V57c-3-1-5-2-7-5Z"/>',
+  low:'<path d="M49.5 57H46v24l3.5 3Z"/>',
+  triceps:'<path d="M26.5 50c-3 4-4 10-3.5 15 .5 2 2.5 3 4.5 2 3-3 4.5-9 4-15-.5-2-3-3.5-5-2Z"/>',
+  fore:'<path d="M23 69c-3 5-5 12-4.5 18 1 1.5 3 1.5 4 0 2.5-5 4.5-11 5-17-1-2.5-3.5-3-4.5-1Z"/>',
+  glute:'<path d="M49.5 86C43 84 38 87 36.5 93c-1 6 2 11 7 12 2 0 4 0 6-1Z"/>',
+  ham:'<path d="M48.5 107c-5 0-10 0-11.5 3-1 9 .5 18 3 25 2 1 4.5 1 6 0 2-9 3-18 2.5-28Z"/>',
+  calf:'<path d="M37.5 142c-2 5-2 13 0 19 1.5 2.5 4.5 3 6 1 1.5-6 1.5-13 0-19-1.5-3-4.5-3.5-6-1Z"/>'
+ }
+};
+const MNAME={chest:'Brust',lats:'Latissimus',mid:'oberer Rücken',traps:'Trapez',low:'unterer Rücken',deltF:'vordere Schulter',deltS:'seitliche Schulter',deltR:'hintere Schulter',biceps:'Bizeps',triceps:'Trizeps',fore:'Unterarme',abs:'Bauch',obl:'seitlicher Bauch',quad:'Oberschenkel vorne',ham:'Oberschenkel hinten',glute:'Po',calf:'Waden'};
+// Erste passende Regel gewinnt. [Stichwörter, Hauptmuskeln, Hilfsmuskeln]
+const MRULES=[
+ [['hintere schulter','reverse','face pull','rear'],['deltR'],['mid','traps']],
+ [['seitliche schulter','seitheben','lateral'],['deltS'],['traps']],
+ [['schulterdrücken','schulterpresse','military','overhead','frontheben'],['deltF'],['deltS','triceps']],
+ [['latzug','klimmzug','pulldown','pull-up','pullover'],['lats'],['biceps','deltR','mid']],
+ [['breites rudern'],['mid','deltR'],['lats','biceps','traps']],
+ [['rudern','row'],['lats','mid'],['biceps','deltR','fore']],
+ [['shrug'],['traps'],[]],
+ [['brustpresse','bankdrücken','bench','liegestütz','push-up','chest press'],['chest'],['deltF','triceps']],
+ [['butterfly','fly','flys','cable cross','kabelzug brust'],['chest'],['deltF']],
+ [['trizeps','tricep','pushdown','dips','french','skull'],['triceps'],[]],
+ [['hammer'],['biceps','fore'],[]],
+ [['curl','bizeps','bicep'],['biceps'],['fore']],
+ [['unterarm','wrist','farmer'],['fore'],[]],
+ [['crunch','bauch','sit-up','plank','leg raise','beinheben','ab '],['abs'],['obl']],
+ [['beinstrecker','leg extension'],['quad'],[]],
+ [['beinbeuger','leg curl','hamstring'],['ham'],['calf']],
+ [['wade','calf','calves'],['calf'],[]],
+ [['kreuzheben','deadlift','rdl','rückenstrecker','hyperextension'],['ham','glute','low'],['traps','fore']],
+ [['kniebeuge','squat','beinpresse','leg press','ausfallschritt','lunge','hack'],['quad','glute'],['ham']],
+ [['hip thrust','glute','abduktor',' po '],['glute'],['ham']]
+];
+function musclesFor(name){
+ const n=' '+String(name||'').toLowerCase()+' ';
+ for(const[k,m,s]of MRULES)if(k.some(w=>n.includes(w)))return{m,s};
+ return null;
+}
+function bodySVG(mu){
+ const lv=id=>mu.m.includes(id)||(id==='deltF'||id==='deltR')&&mu.m.includes('deltS')?2:mu.s.includes(id)||(id==='deltF'||id==='deltR')&&mu.s.includes('deltS')?1:0;
+ const side=v=>{let h='';for(const k in BODY[v])h+=`<g class="bb">${BODY[v][k]}</g>`;for(const k in MSH[v])h+=`<g class="m${lv(k)}">${MSH[v][k]}</g>`;return h};
+ const fig=(v,dx)=>`<g transform="translate(${dx} 0)"><g>${side(v)}</g><g transform="translate(100 0) scale(-1 1)">${side(v)}</g></g>`;
+ return `<svg class="body" viewBox="10 0 180 184" aria-hidden="true">${fig('f',0)}${fig('b',90)}</svg>`;
+}
+function musRow(e){
+ const mu=musclesFor(e.name);if(!mu)return'';
+ const nm=a=>a.map(x=>MNAME[x]).join(', ');
+ return `<div class="mus">${bodySVG(mu)}<div><div><span class="dot m2"></span><b>${nm(mu.m)}</b></div>${mu.s.length?`<div class="meta"><span class="dot m1"></span>mit ${nm(mu.s)}</div>`:''}</div></div>`;
 }
 
 /* ---------- Woche ---------- */
