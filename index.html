@@ -161,6 +161,11 @@ textarea{width:100%;min-height:160px;font:13px ui-monospace,monospace;border-rad
 .timer.end{background:var(--gold);color:#111}.timer.end button{color:#111;border-color:rgba(0,0,0,.3)}
 .toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:12;background:var(--gold);color:#111;font:800 italic 22px 'Barlow Condensed',sans-serif;padding:8px 18px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:drop .4s}
 @keyframes drop{from{transform:translate(-50%,-30px);opacity:0}}
+.guide summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.guide ol{padding-left:22px;margin:6px 0 10px}.guide li{margin:7px 0;line-height:1.4}
+.guide code,.cp{user-select:all;-webkit-user-select:all;word-break:break-all;background:var(--bg);border:1px solid var(--line);padding:1px 5px;border-radius:6px;font:13px ui-monospace,monospace}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}.tog input{width:24px;height:24px;accent-color:var(--c)}
+.hc .stats{margin:6px 0 10px}.hc .stat b{font-size:26px}
 #fx{position:fixed;inset:0;pointer-events:none;z-index:11;width:100%;height:100%}
 </style>
 <div class="timer" id="timer" hidden role="timer"><svg class="tr" viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="6"/><circle id="tring" cx="29" cy="29" r="24" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="150.8" transform="rotate(-90 29 29)"/></svg><div class="tt"><small id="tl">Pause</small><span id="tt">3:00</span></div><button data-act="t30">+30 s</button><button data-act="tstop">Stopp</button></div>
@@ -202,7 +207,7 @@ rest:[],timer:180};
 {let d='2026-12-08';for(let i=0;i<400;i++){DEF.rest.push(d);d=addD(d,3)}}
 
 let openEx=null;const extra={};
-let S={sessions:{},weights:{},plan:null},db=null,mode='load',view='start',weekOff=0,monOff=0,selDay=null,pending=false,histEx='t1',obs=[],pDraft=null,msg='';
+let S={sessions:{},weights:{},plan:null,health:{}},db=null,mode='load',view='start',weekOff=0,monOff=0,selDay=null,pending=false,histEx='t1',obs=[],pDraft=null,msg='';
 const draft={};
 const plan=()=>S.plan||DEF;
 const today=()=>ds(new Date());
@@ -275,7 +280,7 @@ function vStart(){
   cells+=`<button class="cday ${r.type} ${r.st}${d===t?' today':''}${d===selDay?' sel':''}" data-act="cal" data-d="${d}" aria-label="${nice(d)}: ${lab}"><span class="dn">${pd(d).getDate()}</span><span class="tg">${r.st==='past'?'·':tg}</span><span class="du">${fdurS(m)}</span></button>`;
  }
  const go=info.type==='rest'?'':`<button class="btn go go-today" data-view="heute">${trained(S.sessions[t])?'Heutiges Training ansehen':'Heute: '+NAMES[info.type]+' starten'}</button>`;
- return `${go}<div class="mh"><div><div class="meta">Trainingskalender</div><div class="cd">${MON[mo]} ${y}</div></div>
+ return `${go}${healthCard(t)}<div class="mh"><div><div class="meta">Trainingskalender</div><div class="cd">${MON[mo]} ${y}</div></div>
  <div class="sw"><button data-act="mon" data-d="-1" aria-label="Voriger Monat">‹</button><button data-act="mon" data-d="0">Jetzt</button><button data-act="mon" data-d="1" aria-label="Nächster Monat">›</button></div></div>
  <div class="stats"><div class="stat"><b>${n}</b><span>Trainings</span></div><div class="stat"><b>${nt} / ${nl}</b><span>Torso / Limbs</span></div><div class="stat"><b>${nd?fdurS(Math.round(mins/nd)):'–'}</b><span>Ø Dauer</span></div></div>
  <div class="card"><div class="cal">${cells}</div>
@@ -293,6 +298,7 @@ function dayDetail(d,r){
  }else if(r.st==='plan')h+=`<h3 style="color:${COL[r.type]}">${NAMES[r.type]} geplant</h3><div class="meta">${MUS[r.type].join(', ')}</div>`;
  else if(r.st==='rest')h+=`<h3>Rest</h3><div class="meta">Pause eingeplant.</div>`;
  else h+=`<h3>Kein Training</h3>`;
+ const hl=healthLine(d);if(hl)h+=`<div class="meta" style="margin-top:8px">${hl}</div>`;
  return h+'</div>';
 }
 
@@ -348,17 +354,18 @@ function doSet(exId,i){
  const t=today(),info=project(t,t)[t],e=allEx().find(x=>x.id===exId);if(!e)return;
  const cur=S.sessions[t]?structuredClone(S.sessions[t]):{date:t,type:info.type,sets:{}};
  if(cur.type!=='torso'&&cur.type!=='limbs')cur.type=info.type;
- cur.sets=cur.sets||{};const o={...(cur.sets[exId]||{})},k=t+'|'+exId+'|'+i;
+ cur.sets=cur.sets||{};const o={...(cur.sets[exId]||{})},k=t+'|'+exId+'|'+i;let added=false;
  const ex=plan()[cur.type]||[],before=ex.every(x=>setsOf(S.sessions[t],x.id).length>=x.sets);
  if(o[i]){draft[k]={kg:fk(o[i].kg),reps:String(o[i].reps)};delete o[i];const ek=t+'|'+exId;if(i>=e.sets)extra[ek]=Math.max(extra[ek]||0,i+1-e.sets)}
  else{
   const dr=draft[k]||{},kg=num(dr.kg)??suggest(e,t).kg??null,reps=num(dr.reps);
   if(kg==null||reps==null){msg='Trag Gewicht und Wiederholungen ein, dann ✓.';render();return}
-  const pb=prevBest(exId,t);o[i]={kg,reps:Math.round(reps),t:Date.now()};delete draft[k];startTimer();
+  const pb=prevBest(exId,t);o[i]={kg,reps:Math.round(reps),t:Date.now()};delete draft[k];startTimer();added=true;
   if(pb!==null&&kg>pb&&!Object.values(cur.sets[exId]||{}).some(x=>x&&x.kg>=kg))toast('Neuer Rekord: '+fk(kg)+' kg');
  }
  msg='';cur.sets[exId]=o;cur.updated=Date.now();S.sessions[t]=cur;render();save('sessions',t,cur);
  if(!before&&ex.every(x=>setsOf(cur,x.id).length>=x.sets)){stopTimer();confetti();toast('Workout geschafft!')}
+ else if(added&&CFG.timer)runShortcut(CFG.tname,String(plan().timer||180));
 }
 
 /* ---------- Muskel-Abbildung ---------- */
@@ -506,6 +513,7 @@ function vPlan(){
  return `${grp('torso')}${grp('limbs')}
  <h2>Pausentimer</h2><div class="card"><label class="meta" for="ptimer">Sekunden</label><input id="ptimer" inputmode="numeric" value="${esc(pDraft.timer||180)}"></div>
  <p><button class="btn go" data-act="saveplan">Plan speichern</button> <span class="meta" id="pmsg"></span></p>
+ ${vIOS()}
  <h2>Daten</h2><div class="card"><p class="meta" style="margin-top:0">Deine Daten liegen nur auf diesem Handy. Mach ab und zu ein Backup, und schick es Claude, wenn du eine Auswertung willst.</p>
  <div class="row" style="flex-wrap:wrap"><button class="btn go" data-act="export">Backup speichern</button><button class="btn" data-act="copy">Daten kopieren</button><label class="btn" style="display:inline-grid;place-items:center">Backup laden<input type="file" id="imp" accept=".json,application/json" hidden></label></div><div id="cpy" class="meta" style="margin-top:8px"></div></div>`;
 }
@@ -537,9 +545,89 @@ function confetti(){
  const t0=performance.now();const f=now=>{x.clearRect(0,0,W,H);for(const p of P){p.vy+=.45;p.x+=p.vx;p.y+=p.vy;p.r+=.2;x.save();x.translate(p.x,p.y);x.rotate(p.r);x.fillStyle=p.c;x.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);x.restore()}if(now-t0<2600)requestAnimationFrame(f);else x.clearRect(0,0,W,H)};requestAnimationFrame(f);
 }
 
+/* ---------- iPhone-Kurzbefehle: Timer & Garmin ---------- */
+// Web-Apps dürfen keinen Timer auf den Sperrbildschirm legen. Deshalb startet die App einen
+// iOS-Kurzbefehl, der einen echten Uhr-Timer stellt. Garmin-Werte kommen über Apple Health
+// und einen zweiten Kurzbefehl, der sie in die Zwischenablage kopiert.
+const CFGD={timer:false,tname:'Gym Pause',garmin:false,gname:'Gym Garmin'};
+let CFG={...CFGD},hBox=false;
+try{CFG={...CFGD,...JSON.parse(localStorage.getItem('gym-ios')||'{}')}}catch(e){}
+function saveCfg(){try{localStorage.setItem('gym-ios',JSON.stringify(CFG))}catch(e){}}
+function runShortcut(name,text){location.href='shortcuts://run-shortcut?name='+encodeURIComponent(name)+(text!=null?'&input=text&text='+encodeURIComponent(text):'')}
+const APPURL='webapp://pablo16452793.github.io/gym-tracker/';
+// Zahl mit deutscher oder englischer Schreibweise: "8.123", "8123", "7,5", "7.5"
+function gnum(v){v=String(v).trim();const m=v.match(/\d[\d.,]*/);if(!m)return null;let x=m[0].replace(/[.,]$/,'');
+ if(x.includes('.')&&x.includes(','))x=x.indexOf('.')<x.indexOf(',')?x.replace(/\./g,'').replace(',','.'):x.replace(/,/g,'');
+ else if(x.includes(','))x=/^\d{1,3}(,\d{3})+$/.test(x)?x.replace(/,/g,''):x.replace(',','.');
+ else if(/^\d{1,3}(\.\d{3})+$/.test(x))x=x.replace(/\./g,'');
+ const n=parseFloat(x);return isFinite(n)?n:null}
+// Dauer in Minuten aus "7:32", "7 Std. 32 Min.", "7,5 h", "452 min", "27120 s" oder einer reinen Zahl
+function gdur(v){v=String(v).toLowerCase();let m=v.match(/(\d+):(\d{2})/);if(m)return +m[1]*60+ +m[2];
+ let tot=0,hit=false;const re=/(\d[\d.,]*)\s*(stunden|stunde|std|hr|h|minuten|min|m|sekunden|sek|sec|s)\b\.?/g;
+ while((m=re.exec(v))){const n=gnum(m[1]);if(n==null)continue;hit=true;const u=m[2];tot+=/^(stunde|std|hr|h)/.test(u)?n*60:/^(min|m)/.test(u)?n:n/60}
+ if(hit)return Math.round(tot);const n=gnum(v);if(n==null)return null;return Math.round(n>1440?n/60:n>24?n:n*60)}
+function gdate(v){v=String(v);let m=v.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)return m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]);
+ m=v.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);if(m)return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);return null}
+function importHealth(tx){
+ tx=String(tx||'');if(!/schlaf|ruhepuls|schritte/i.test(tx)){toast('Keine Garmin-Daten gefunden');return false}
+ let d=today();const o={};
+ for(const ln of tx.split(/\r?\n|;/)){const m=ln.match(/^\s*([a-zäöüß ]+?)\s*[:=]\s*(.*)$/i);if(!m)continue;const k=m[1].toLowerCase(),v=m[2];
+  if(k.startsWith('datum'))d=gdate(v)||d;
+  else if(k.startsWith('schlaf')){const x=gdur(v);if(x>0&&x<1440)o.sleep=x}
+  else if(k.includes('puls')){const x=gnum(v);if(x>20&&x<200)o.rhr=Math.round(x)}
+  else if(k.startsWith('schritt')){const x=gnum(v);if(x>0)o.steps=Math.round(x)}}
+ if(!Object.keys(o).length){toast('Werte leer – Kurzbefehl prüfen');return false}
+ const cur={...(S.health[d]||{}),date:d};
+ if(o.sleep)cur.sleep=o.sleep;if(o.rhr)cur.rhr=o.rhr;if(o.steps)cur.steps=Math.max(o.steps,cur.steps||0);cur.at=Date.now();
+ S.health[d]=cur;saveLocal();try{localStorage.removeItem('gym-hwait')}catch(e){}
+ toast('Garmin-Daten übernommen');render();return true}
+const fsl=m=>m==null?'–':Math.floor(m/60)+':'+pad(m%60)+' h';
+const fst=n=>n==null?'–':String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+function healthLine(d){const h=S.health[d];if(!h)return '';const a=[];
+ if(h.sleep)a.push('Schlaf '+fsl(h.sleep));if(h.rhr)a.push('Ruhepuls '+h.rhr);if(h.steps)a.push(fst(h.steps)+' Schritte');
+ return a.length?'Garmin: '+a.join(' · ')+(d===selDay?' <button class="btn" data-act="hdel" style="min-height:32px;padding:0 10px;margin-left:6px">löschen</button>':''):''}
+function healthCard(t){
+ if(!CFG.garmin)return '';const h=S.health[t]||{};let w=0;try{w=+localStorage.getItem('gym-hwait')||0}catch(e){}const wait=Date.now()-w<15*60000;
+ return `<div class="card hc"><div class="meta">Erholung heute · Garmin über Apple Health</div>
+ <div class="stats"><div class="stat"><b>${fsl(h.sleep)}</b><span>Schlaf</span></div><div class="stat"><b>${h.rhr??'–'}</b><span>Ruhepuls</span></div><div class="stat"><b>${fst(h.steps)}</b><span>Schritte</span></div></div>
+ <div class="row" style="flex-wrap:wrap"><button class="btn${wait?'':' go'}" data-act="hget">Garmin-Daten holen</button><button class="btn${wait?' go':''}" data-act="hpaste">Einfügen</button></div>
+ ${wait?'<p class="meta" style="margin-bottom:0">Kurzbefehl gelaufen? Dann tipp auf <b>Einfügen</b>.</p>':''}
+ ${hBox?'<p class="meta">Einfügen ging nicht automatisch. Halte das Feld gedrückt → Einfügen, dann Übernehmen.</p><textarea id="hta" style="min-height:110px"></textarea><button class="btn go" data-act="hok" style="margin-top:8px">Übernehmen</button>':''}</div>`}
+function vIOS(){
+ const ck=(k,l)=>`<label class="tog"><input type="checkbox" data-act="ios" data-k="${k}" ${CFG[k]?'checked':''}>${l}</label>`;
+ return `<h2>iPhone-Timer (Sperrbildschirm)</h2><div class="card">
+ ${ck('timer','Nach jedem Satz iPhone-Timer starten')}
+ <p class="meta" style="margin-top:0">Startet nach jedem ✓ deinen Kurzbefehl, der einen echten Uhr-Timer stellt. Der läuft auf dem Sperrbildschirm und klingelt auch bei gesperrtem Handy. „+30 s“ und „Stopp“ in der App ändern den iPhone-Timer nicht.</p>
+ <label class="meta" for="tname">Name des Kurzbefehls</label><div class="row"><input id="tname" data-cfg="tname" value="${esc(CFG.tname)}"><button class="btn" data-act="stest">Testen</button></div>
+ <details class="guide"><summary>Anleitung: Kurzbefehl anlegen (ca. 2 Min.)</summary><ol>
+ <li>App <b>Kurzbefehle</b> öffnen → unten <b>Kurzbefehle</b> → oben rechts <b>+</b>.</li>
+ <li>Oben auf den Namen tippen und <b>${esc(CFG.tname)}</b> eingeben (genau so geschrieben).</li>
+ <li><b>Aktion hinzufügen</b> → nach <b>Timer starten</b> suchen (von der App Uhr) → antippen.</li>
+ <li>In der Aktion auf die Zahl tippen → <b>Kurzbefehleingabe</b> wählen. Die Einheit daneben auf <b>Sekunden</b> stellen. Die App schickt die Pausenlänge (${plan().timer||180} s) mit.<br><span class="meta">Klappt das nicht: einfach fest <b>3 Minuten</b> eintragen.</span></li>
+ <li>Optional, damit es danach automatisch zurück in die App geht: Aktion <b>URLs öffnen</b> anhängen, als URL <span class="cp">${APPURL}</span> eintragen.</li>
+ <li>Fertig tippen. Hier oben den Schalter einschalten und auf <b>Testen</b> tippen. Beim ersten Mal fragt iOS evtl., ob die App Kurzbefehle öffnen darf: erlauben.</li>
+ <li>Ohne Schritt 5: oben links auf <b>◀</b> tippen oder zurückwischen, um in die App zu kommen.</li></ol></details></div>
+ <h2>Garmin-Daten</h2><div class="card">
+ ${ck('garmin','Schlaf, Ruhepuls und Schritte auf der Startseite zeigen')}
+ <p class="meta" style="margin-top:0">Garmin lässt Privat-Apps nicht direkt an die Daten. Umweg: Garmin Connect schreibt nach Apple Health, ein Kurzbefehl liest dort aus und kopiert die Werte, die App fügt sie ein. <b>Body Battery geht nicht</b>, die gibt Garmin nicht an Apple Health weiter.</p>
+ <label class="meta" for="gname">Name des Kurzbefehls</label><input id="gname" data-cfg="gname" value="${esc(CFG.gname)}" style="width:100%">
+ <details class="guide"><summary>Anleitung: Garmin → Apple Health → App</summary><ol>
+ <li><b>Garmin Connect</b> → Mehr (☰) → Einstellungen → Verbundene Apps → <b>Apple Health</b> → alles erlauben (Schlaf, Schritte, Herzfrequenz).</li>
+ <li>Kurzbefehle-App → <b>+</b> → Name <b>${esc(CFG.gname)}</b>.</li>
+ <li><b>Gesundheitsproben suchen</b> hinzufügen: Typ <b>Schlafanalyse</b>. Filter: <b>Startdatum</b> liegt in den letzten <b>1 Tage</b>. Weitere Filter: <b>Wert</b> ist nicht <b>Im Bett</b>, und <b>Wert</b> ist nicht <b>Wach</b>.</li>
+ <li><b>Details der Gesundheitsprobe abrufen</b> → <b>Dauer</b>. Dann <b>Statistik berechnen</b> → <b>Summe</b>.</li>
+ <li>Noch einmal <b>Gesundheitsproben suchen</b>: Typ <b>Ruheherzfrequenz</b>, sortiert nach Startdatum, <b>Neueste zuerst</b>, Limit <b>1</b>.</li>
+ <li>Noch einmal <b>Gesundheitsproben suchen</b>: Typ <b>Schritte</b>, Startdatum ist <b>heute</b>. Dann <b>Statistik berechnen</b> → <b>Summe</b>.</li>
+ <li><b>Datum formatieren</b> (Aktuelles Datum) → Datumsformat <b>Eigenes</b> → <span class="cp">yyyy-MM-dd</span>.</li>
+ <li>Aktion <b>Text</b> mit genau diesen 4 Zeilen. Die Werte rechts sind Variablen: Stelle antippen → <b>Variable auswählen</b> → das passende Ergebnis von oben antippen.<br>
+ <span class="cp">datum: [Formatiertes Datum]<br>schlaf: [Statistik Schlaf]<br>ruhepuls: [Gesundheitsproben Ruhepuls]<br>schritte: [Statistik Schritte]</span></li>
+ <li><b>In Zwischenablage kopieren</b> (Text). Optional danach <b>URLs öffnen</b> mit <span class="cp">${APPURL}</span>.</li>
+ <li>Schalter oben einschalten. Auf der Startseite: <b>Garmin-Daten holen</b> → zurück in die App → <b>Einfügen</b>. Schritte des Tages: abends nochmal holen, die App behält den höchsten Wert.</li></ol>
+ <p class="meta">Wenn ein Wert falsch oder leer ankommt: Schick Claude einen Screenshot vom Kurzbefehl und vom eingefügten Text.</p></details></div>`}
+
 /* ---------- Speicher ---------- */
 const LS='gym-v1';
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.sessions=j.sessions||{};S.weights=j.weights||{};S.plan=j.plan||null}}catch(e){}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.sessions=j.sessions||{};S.weights=j.weights||{};S.health=j.health||{};S.plan=j.plan||null}}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function save(col,id,obj){if(mode==='db'){try{await db.doc(col+'/'+id).set(obj)}catch(e){msg='Speichern fehlgeschlagen. Prüfe die Verbindung.';render()}}else saveLocal()}
 async function remove(col,id){if(mode==='db'){try{await db.doc(col+'/'+id).delete()}catch(e){}}else saveLocal()}
@@ -566,7 +654,7 @@ document.addEventListener('input',ev=>{
  if(el.dataset.pf&&pDraft){const e=pDraft[el.dataset.g].find(x=>x.id===el.dataset.id);if(e)e[el.dataset.pf]=el.value}
 });
 document.addEventListener('change',ev=>{if(ev.target.id==='exsel'){histEx=ev.target.value;render()}
- if(ev.target.id==='imp'&&ev.target.files[0]){ev.target.files[0].text().then(t=>{const j=JSON.parse(t);if(!j.sessions||!j.plan)throw 0;S.sessions=j.sessions;S.weights=j.weights||{};S.plan=j.plan;pDraft=null;saveLocal();render();toast('Backup geladen')}).catch(()=>toast('Datei passt nicht'))}});
+ if(ev.target.id==='imp'&&ev.target.files[0]){ev.target.files[0].text().then(t=>{const j=JSON.parse(t);if(!j.sessions||!j.plan)throw 0;S.sessions=j.sessions;S.weights=j.weights||{};S.health=j.health||{};S.plan=j.plan;pDraft=null;saveLocal();render();toast('Backup geladen')}).catch(()=>toast('Datei passt nicht'))}});
 document.addEventListener('click',ev=>{
  const tb=ev.target.closest('[data-view]');if(tb){if(view==='plan'&&tb.dataset.view!=='plan')pDraft=null;view=tb.dataset.view;msg='';render();scrollTo(0,0);return}
  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,t=today();
@@ -585,15 +673,24 @@ document.addEventListener('click',ev=>{
  else if(a==='add'){const g=b.dataset.g;pDraft[g].push({id:g[0]+Date.now().toString(36),name:'Neue Übung',sets:2,min:8,max:12,inc:2.5});render()}
  else if(a==='del'){const g=b.dataset.g;pDraft[g]=pDraft[g].filter(e=>e.id!==b.dataset.id);render()}
  else if(a==='saveplan')savePlan();
- else if(a==='copy'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan()},null,1);
+ else if(a==='copy'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan(),health:S.health},null,1);
   const show=()=>{const ta=document.createElement('textarea');ta.value=j;ta.readOnly=true;$('#cpy').replaceChildren(ta);ta.select()};
   try{navigator.clipboard.writeText(j).then(()=>{$('#cpy').textContent='Kopiert.'},show)}catch(e){show()}}
- else if(a==='export'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan()},null,1),f=new File([j],'gym-backup-'+today()+'.json',{type:'application/json'});
+ else if(a==='export'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan(),health:S.health},null,1),f=new File([j],'gym-backup-'+today()+'.json',{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Gym Backup'}).catch(()=>{});
   else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}}
  else if(a==='t30'){tEnd=Math.max(tEnd,Date.now())+30000;try{localStorage.setItem('gym-timer',tEnd)}catch(e){}runTimer()}
  else if(a==='tstop')stopTimer();
+ else if(a==='ios'){CFG[b.dataset.k]=b.checked;saveCfg();render()}
+ else if(a==='stest')runShortcut(CFG.tname,String(plan().timer||180));
+ else if(a==='hget'){try{localStorage.setItem('gym-hwait',Date.now())}catch(e){}render();runShortcut(CFG.gname)}
+ else if(a==='hpaste'){const box=()=>{hBox=true;render();setTimeout(()=>$('#hta')&&$('#hta').focus(),50)};
+  try{navigator.clipboard.readText().then(tx=>importHealth(tx)||box(),box)}catch(e){box()}}
+ else if(a==='hok'){if(importHealth($('#hta').value)){hBox=false;render()}}
+ else if(a==='hdel'){if(S.health[selDay]){delete S.health[selDay];saveLocal();render()}}
 });
+document.addEventListener('change',ev=>{const el=ev.target;if(el.dataset.cfg){CFG[el.dataset.cfg]=el.value.trim()||CFGD[el.dataset.cfg];saveCfg()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&mode!=='load')refresh()});
 
 mode='local';loadLocal();
 if(!Object.keys(S.sessions).length&&!S.plan){S.sessions={'2026-12-07':{date:'2026-12-07',type:'limbs',sets:{},manual:true}};saveLocal()}
