@@ -600,21 +600,21 @@ function vIOS(){
  <p class="meta" style="margin-top:0">Startet nach jedem ✓ deinen Kurzbefehl, der einen echten Uhr-Timer stellt. Der läuft auf dem Sperrbildschirm und klingelt auch bei gesperrtem Handy. „+30 s“ und „Stopp“ in der App ändern den iPhone-Timer nicht.</p>
  <label class="meta" for="tname">Name des Kurzbefehls</label><div class="row"><input id="tname" data-cfg="tname" value="${esc(CFG.tname)}"><button class="btn" data-act="stest">Testen</button></div>
  <details class="guide"><summary>Anleitung: Kurzbefehl anlegen (ca. 2 Min.)</summary><ol>
- <li>App <b>Kurzbefehle</b> öffnen → unten <b>Kurzbefehle</b> → oben rechts <b>+</b>.</li>
- <li>Oben auf den Namen tippen und <b>${esc(CFG.tname)}</b> eingeben (genau so geschrieben).</li>
- <li><b>Aktion hinzufügen</b> → nach <b>Timer starten</b> suchen (von der App Uhr) → antippen.</li>
+ <li>App <b>Kurzbefehle</b> öffnen → unten <b>Kurzbefehle</b> → oben rechts <b>+</b>. Es öffnet sich ein Suchfeld für Aktionen.</li>
+ <li>In dieses Suchfeld <b>Timer starten</b> tippen (nicht den Namen!) und die Aktion <b>Timer starten</b> (App Uhr) antippen.</li>
  <li>In der Aktion auf die Zahl tippen → <b>Kurzbefehleingabe</b> wählen. Die Einheit daneben auf <b>Sekunden</b> stellen. Die App schickt die Pausenlänge (${plan().timer||180} s) mit.<br><span class="meta">Klappt das nicht: einfach fest <b>3 Minuten</b> eintragen.</span></li>
  <li>Optional, damit es danach automatisch zurück in die App geht: Aktion <b>URLs öffnen</b> anhängen, als URL <span class="cp">${APPURL}</span> eintragen.</li>
+ <li>Jetzt benennen: ganz oben auf den Titel (z.&nbsp;B. „Timer starten“) tippen → <b>Umbenennen</b> → <b>${esc(CFG.tname)}</b> eingeben (genau so geschrieben).</li>
  <li>Fertig tippen. Hier oben den Schalter einschalten und auf <b>Testen</b> tippen. Beim ersten Mal fragt iOS evtl., ob die App Kurzbefehle öffnen darf: erlauben.</li>
- <li>Ohne Schritt 5: oben links auf <b>◀</b> tippen oder zurückwischen, um in die App zu kommen.</li></ol></details></div>
+ <li>Ohne Schritt 4: oben links auf <b>◀</b> tippen oder zurückwischen, um in die App zu kommen.</li></ol></details></div>
  <h2>Garmin-Daten</h2><div class="card">
  ${ck('garmin','Schlaf, Ruhepuls und Schritte auf der Startseite zeigen')}
  <p class="meta" style="margin-top:0">Garmin lässt Privat-Apps nicht direkt an die Daten. Umweg: Garmin Connect schreibt nach Apple Health, ein Kurzbefehl liest dort aus und kopiert die Werte, die App fügt sie ein. <b>Body Battery geht nicht</b>, die gibt Garmin nicht an Apple Health weiter.</p>
  <label class="meta" for="gname">Name des Kurzbefehls</label><input id="gname" data-cfg="gname" value="${esc(CFG.gname)}" style="width:100%">
  <details class="guide"><summary>Anleitung: Garmin → Apple Health → App</summary><ol>
  <li><b>Garmin Connect</b> → Mehr (☰) → Einstellungen → Verbundene Apps → <b>Apple Health</b> → alles erlauben (Schlaf, Schritte, Herzfrequenz).</li>
- <li>Kurzbefehle-App → <b>+</b> → Name <b>${esc(CFG.gname)}</b>.</li>
- <li><b>Gesundheitsproben suchen</b> hinzufügen: Typ <b>Schlafanalyse</b>. Filter: <b>Startdatum</b> liegt in den letzten <b>1 Tage</b>. Weitere Filter: <b>Wert</b> ist nicht <b>Im Bett</b>, und <b>Wert</b> ist nicht <b>Wach</b>.</li>
+ <li>Kurzbefehle-App → <b>+</b>. Ins Suchfeld <b>Gesundheitsproben suchen</b> tippen (nicht den Namen).</li>
+ <li>Bei <b>Gesundheitsproben suchen</b>: Typ <b>Schlafanalyse</b>. Filter: <b>Startdatum</b> liegt in den letzten <b>1 Tage</b>. Weitere Filter: <b>Wert</b> ist nicht <b>Im Bett</b>, und <b>Wert</b> ist nicht <b>Wach</b>.</li>
  <li><b>Details der Gesundheitsprobe abrufen</b> → <b>Dauer</b>. Dann <b>Statistik berechnen</b> → <b>Summe</b>.</li>
  <li>Noch einmal <b>Gesundheitsproben suchen</b>: Typ <b>Ruheherzfrequenz</b>, sortiert nach Startdatum, <b>Neueste zuerst</b>, Limit <b>1</b>.</li>
  <li>Noch einmal <b>Gesundheitsproben suchen</b>: Typ <b>Schritte</b>, Startdatum ist <b>heute</b>. Dann <b>Statistik berechnen</b> → <b>Summe</b>.</li>
@@ -622,6 +622,7 @@ function vIOS(){
  <li>Aktion <b>Text</b> mit genau diesen 4 Zeilen. Die Werte rechts sind Variablen: Stelle antippen → <b>Variable auswählen</b> → das passende Ergebnis von oben antippen.<br>
  <span class="cp">datum: [Formatiertes Datum]<br>schlaf: [Statistik Schlaf]<br>ruhepuls: [Gesundheitsproben Ruhepuls]<br>schritte: [Statistik Schritte]</span></li>
  <li><b>In Zwischenablage kopieren</b> (Text). Optional danach <b>URLs öffnen</b> mit <span class="cp">${APPURL}</span>.</li>
+ <li>Zum Schluss oben auf den Titel tippen → <b>Umbenennen</b> → <b>${esc(CFG.gname)}</b>.</li>
  <li>Schalter oben einschalten. Auf der Startseite: <b>Garmin-Daten holen</b> → zurück in die App → <b>Einfügen</b>. Schritte des Tages: abends nochmal holen, die App behält den höchsten Wert.</li></ol>
  <p class="meta">Wenn ein Wert falsch oder leer ankommt: Schick Claude einen Screenshot vom Kurzbefehl und vom eingefügten Text.</p></details></div>`}
 
