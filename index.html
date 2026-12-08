@@ -103,6 +103,28 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .body .bb,.body .m0{fill:color-mix(in srgb,var(--ink) 17%,var(--card))}
 .body .m2{fill:#e3203a}.body .m1{fill:#f08a97}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}.dot.m2{background:#e3203a}.dot.m1{background:#f08a97}
+/* Übersicht + Pop-up */
+.exr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:12px 14px;margin:8px 0}
+.exr.cur{border-color:var(--c);box-shadow:0 6px 24px color-mix(in srgb,var(--c) 22%,transparent)}
+.exr.fin{opacity:.72}
+.exr.cur .no{background:var(--c);color:#fff;border-color:var(--c)}.exr.fin .no{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.exr h3{font:800 italic 23px/1.05 'Barlow Condensed',sans-serif;margin:0}
+.exr .cnt{font:800 italic 22px 'Barlow Condensed',sans-serif;white-space:nowrap}.exr .cnt small{font-size:15px;color:var(--mute)}
+.hint{margin:14px 2px 2px;font-size:14px;color:var(--mute)}
+.sheet-bg{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.5);animation:fade .2s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:8;max-width:720px;margin:0 auto;max-height:calc(100dvh - 40px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain;background:var(--card);border-radius:24px 24px 0 0;padding:10px 16px calc(110px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.35);animation:up .25s}
+.sheet .grip{width:44px;height:5px;border-radius:9px;background:var(--line);margin:0 auto 8px}
+.sheet .sh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.sheet .sh h3{font:800 italic 30px/1 'Barlow Condensed',sans-serif;margin:4px 0 2px;color:var(--c)}
+.sheet .x{min-width:44px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);font-size:22px;line-height:1}
+.sheet .mus{justify-content:center;background:var(--bg);border-radius:16px;padding:10px;margin-top:8px}
+.sheet .body{width:150px;height:153px}
+.set .del{position:absolute;right:-6px;top:-8px;width:24px;height:24px;border-radius:50%;border:0;background:var(--mute);color:var(--card);font-size:15px;line-height:1;padding:0}
+.addset{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;min-height:46px;border-radius:12px;border:2px dashed var(--line);background:transparent;color:var(--mute);font-weight:700}
+.addset b{font-size:22px;line-height:1}
+.sheet .fertig{display:block;width:100%;margin-top:10px}
+body.lock{overflow:hidden}
+@keyframes up{from{transform:translateY(40%);opacity:0}}@keyframes fade{from{opacity:0}}
 @keyframes pop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
 </style>
 
@@ -142,7 +164,7 @@ textarea{width:100%;min-height:160px;font:13px ui-monospace,monospace;border-rad
 #fx{position:fixed;inset:0;pointer-events:none;z-index:11;width:100%;height:100%}
 </style>
 <div class="timer" id="timer" hidden role="timer"><svg class="tr" viewBox="0 0 58 58"><circle cx="29" cy="29" r="24" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="6"/><circle id="tring" cx="29" cy="29" r="24" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="150.8" transform="rotate(-90 29 29)"/></svg><div class="tt"><small id="tl">Pause</small><span id="tt">3:00</span></div><button data-act="t30">+30 s</button><button data-act="tstop">Stopp</button></div>
-<canvas id="fx"></canvas>
+<div id="sheet"></div><canvas id="fx"></canvas>
 
 <script>
 {
@@ -179,6 +201,7 @@ limbs:[
 rest:[],timer:180};
 {let d='2026-12-08';for(let i=0;i<400;i++){DEF.rest.push(d);d=addD(d,3)}}
 
+let openEx=null;const extra={};
 let S={sessions:{},weights:{},plan:null},db=null,mode='load',view='start',weekOff=0,monOff=0,selDay=null,pending=false,histEx='t1',obs=[],pDraft=null,msg='';
 const draft={};
 const plan=()=>S.plan||DEF;
@@ -288,26 +311,38 @@ function vHeute(){
  const curId=(ex.find(e=>setsOf(s,e.id).length<e.sets)||{}).id;
  let h=`<section class="hero"><div><div class="day">${WDL[pd(t).getDay()]}, ${nice(t).slice(3)}</div><div class="nm cd">${NAMES[ty]}</div>${chips}</div>${plateSVG(ty,tot?dn/tot:0)}
  <div class="sw"><button data-act="type" data-t="torso" aria-pressed="${ty==='torso'}">Torso</button><button data-act="type" data-t="limbs" aria-pressed="${ty==='limbs'}">Limbs</button>${hasSets(s)?'':'<button data-act="rest">Heute Rest</button>'}</div></section>${stats(vol(s))}`;
- if(msg)h+=`<p class="warn">${esc(msg)}</p>`;
+ if(msg&&!openEx)h+=`<p class="warn">${esc(msg)}</p>`;
  if(dn===tot&&tot)h+=`<div class="done-card"><div class="cd">Workout geschafft!</div><div>${dn} Sätze · ${fk(vol(s))} kg bewegt. Ab unter die Dusche.</div></div>`;
- ex.forEach((e,i)=>h+=exCard(e,t,s,i,e.id===curId));
+ h+=`<p class="hint">Tipp auf eine Übung, um deine Sätze einzutragen.</p>`;
+ ex.forEach((e,i)=>h+=exRow(e,t,s,i,e.id===curId));
  return h;
 }
 const vol=s=>{let v=0;if(s&&s.sets)for(const id in s.sets)for(const x of Object.values(s.sets[id]||{}))if(x)v+=x.kg*x.reps;return v};
 function stats(v){const n=Object.values(S.sessions).filter(trained).length;
  return `<div class="stats"><div class="stat"><b>${weekCount()}/5</b><span>diese Woche</span></div><div class="stat"><b>${n}</b><span>Workouts gesamt</span></div><div class="stat"><b>${v>=1000?fk(Math.round(v/100)/10)+'t':fk(v)}</b><span>${v>=1000?'Tonnen':'kg'} heute</span></div></div>`}
-function exCard(e,t,s,idx,cur){
- const o=s&&s.sets&&s.sets[e.id]||{},sg=suggest(e,t),pb=prevBest(e.id,t),fin=setsOf(s,e.id).length>=e.sets;
- let h=`<div class="ex${cur?' cur':''}${fin?' fin':''}"><div class="exh"><span class="no">${fin?'✓':idx+1}</span><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.</span></div>${cur?'<span class="now">Jetzt dran</span>':''}</div>${musRow(e)}
- <div class="last">${sg.last?`Letztes Mal (${nice(sg.date)}): <b>${esc(sg.last)}</b>`:'Erstes Mal: such dir ein Gewicht, das du sauber schaffst.'}</div>${sg.txt&&!fin?`<div class="sug">${esc(sg.txt)}</div>`:''}`;
- for(let i=0;i<e.sets;i++){
-  const d=o[i],k=t+'|'+e.id+'|'+i,dr=draft[k]||{},isPr=d&&pb!==null&&d.kg>pb;
+function exRow(e,t,s,idx,cur){
+ const n=setsOf(s,e.id).length,fin=n>=e.sets,sg=suggest(e,t);
+ return `<button class="exr${cur?' cur':''}${fin?' fin':''}" data-act="open" data-ex="${esc(e.id)}" aria-label="${esc(e.name)}, ${n} von ${esc(e.sets)} Sätzen"><span class="no">${fin?'✓':idx+1}</span>
+ <span><h3>${esc(e.name)}</h3><span class="meta">${sg.last?'Letztes Mal: '+esc(sg.last):esc(e.min)+'–'+esc(e.max)+' Wdh.'}</span></span>
+ <span class="cnt">${n}<small> / ${esc(e.sets)}</small></span></button>`;
+}
+// Anzahl Satz-Zeilen: Plan-Sätze, gespeicherte Zusatzsätze, per Plus hinzugefügte
+function rowsOf(e,t,s){const o=s&&s.sets&&s.sets[e.id]||{};let m=e.sets+(extra[t+'|'+e.id]||0);for(const k in o)if(o[k])m=Math.max(m,+k+1);return m}
+function sheetHTML(){
+ const t=today(),e=openEx&&allEx().find(x=>x.id===openEx);if(!e)return'';
+ const s=S.sessions[t],o=s&&s.sets&&s.sets[e.id]||{},sg=suggest(e,t),pb=prevBest(e.id,t),n=rowsOf(e,t,s);
+ let h=`<div class="sheet-bg" data-act="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(e.name)}"><div class="grip"></div>
+ <div class="sh"><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.</span></div><button class="x" data-act="close" aria-label="Schließen">×</button></div>${musRow(e)}
+ <div class="last">${sg.last?`Letztes Mal (${nice(sg.date)}): <b>${esc(sg.last)}</b>`:'Erstes Mal: such dir ein Gewicht, das du sauber schaffst.'}</div>${sg.txt?`<div class="sug">${esc(sg.txt)}</div>`:''}`;
+ for(let i=0;i<n;i++){
+  const d=o[i],k=t+'|'+e.id+'|'+i,dr=draft[k]||{},isPr=d&&pb!==null&&d.kg>pb,canDel=!d&&i===n-1&&i>=e.sets&&!Object.keys(o).some(x=>o[x]&&+x>i);
   h+=`<div class="set${d?' done':''}"><span class="n">${i+1}</span>
   <input inputmode="decimal" aria-label="Gewicht Satz ${i+1}" data-k="${k}" data-f="kg" value="${esc(d?fk(d.kg)+' kg':dr.kg??'')}" placeholder="${sg.kg!=null?esc(fk(sg.kg))+' kg':'kg'}" ${d?'disabled':''}>
   <input inputmode="numeric" aria-label="Wiederholungen Satz ${i+1}" data-k="${k}" data-f="reps" value="${esc(d?d.reps+' Wdh.':dr.reps??'')}" placeholder="Wdh." ${d?'disabled':''}>
-  <button class="chk" data-act="set" data-ex="${esc(e.id)}" data-i="${i}" aria-label="${d?'Satz '+(i+1)+' zurücknehmen':'Satz '+(i+1)+' fertig'}">✓</button>${isPr?'<span class="pr">Rekord</span>':''}</div>`;
+  <button class="chk" data-act="set" data-ex="${esc(e.id)}" data-i="${i}" aria-label="${d?'Satz '+(i+1)+' zurücknehmen':'Satz '+(i+1)+' fertig'}">✓</button>${isPr?'<span class="pr">Rekord</span>':''}${canDel?`<button class="del" data-act="delset" aria-label="Satz ${i+1} entfernen">×</button>`:''}</div>`;
  }
- return h+'</div>';
+ if(msg)h+=`<p class="warn">${esc(msg)}</p>`;
+ return h+`<button class="addset" data-act="addset" aria-label="Satz hinzufügen"><b>+</b> Satz</button><button class="btn go fertig" data-act="close">Fertig</button></section>`;
 }
 function doSet(exId,i){
  const t=today(),info=project(t,t)[t],e=allEx().find(x=>x.id===exId);if(!e)return;
@@ -315,7 +350,7 @@ function doSet(exId,i){
  if(cur.type!=='torso'&&cur.type!=='limbs')cur.type=info.type;
  cur.sets=cur.sets||{};const o={...(cur.sets[exId]||{})},k=t+'|'+exId+'|'+i;
  const ex=plan()[cur.type]||[],before=ex.every(x=>setsOf(S.sessions[t],x.id).length>=x.sets);
- if(o[i]){draft[k]={kg:fk(o[i].kg),reps:String(o[i].reps)};delete o[i]}
+ if(o[i]){draft[k]={kg:fk(o[i].kg),reps:String(o[i].reps)};delete o[i];const ek=t+'|'+exId;if(i>=e.sets)extra[ek]=Math.max(extra[ek]||0,i+1-e.sets)}
  else{
   const dr=draft[k]||{},kg=num(dr.kg)??suggest(e,t).kg??null,reps=num(dr.reps);
   if(kg==null||reps==null){msg='Trag Gewicht und Wiederholungen ein, dann ✓.';render();return}
@@ -515,10 +550,16 @@ function render(){
  const m=$('#main');if(mode==='load'){m.innerHTML='<p class="meta">Lade deine Daten…</p>';return}
  m.innerHTML=({start:vStart,heute:vHeute,woche:vWoche,verlauf:vVerlauf,plan:vPlan}[view])();
  if(view==='verlauf')drawHist();
+ if(view!=='heute')openEx=null;
+ const sh=$('#sheet'),old=sh.querySelector('.sheet'),top=old?old.scrollTop:0;
+ sh.innerHTML=view==='heute'?sheetHTML():'';
+ const nw=sh.querySelector('.sheet');if(nw&&old)nw.scrollTop=top;
+ document.body.classList.toggle('lock',!!nw);
 }
 function refresh(){if(mode==='load')return;const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'))pending=true;else render()}
 document.addEventListener('focusout',()=>setTimeout(()=>{const a=document.activeElement;if(pending&&!(a&&a.tagName==='INPUT'))render()},0));
 
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&openEx){openEx=null;render()}});
 document.addEventListener('input',ev=>{
  const el=ev.target;
  if(el.dataset.k){(draft[el.dataset.k]=draft[el.dataset.k]||{})[el.dataset.f]=el.value}
@@ -530,6 +571,10 @@ document.addEventListener('click',ev=>{
  const tb=ev.target.closest('[data-view]');if(tb){if(view==='plan'&&tb.dataset.view!=='plan')pDraft=null;view=tb.dataset.view;msg='';render();scrollTo(0,0);return}
  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,t=today();
  if(a==='set')doSet(b.dataset.ex,+b.dataset.i);
+ else if(a==='open'){openEx=b.dataset.ex;msg='';render()}
+ else if(a==='close'){openEx=null;msg='';render()}
+ else if(a==='addset'){const e=allEx().find(x=>x.id===openEx);if(!e)return;const k=t+'|'+e.id;extra[k]=rowsOf(e,t,S.sessions[t])+1-e.sets;render();const ins=document.querySelectorAll('.sheet .set:not(.done) input[data-f=kg]');ins.length&&ins[ins.length-1].scrollIntoView({block:'center',behavior:'smooth'})}
+ else if(a==='delset'){const k=t+'|'+openEx;extra[k]=Math.max(0,(extra[k]||0)-1);render()}
  else if(a==='type'){const cur=S.sessions[t]?structuredClone(S.sessions[t]):{date:t,sets:{}};cur.type=b.dataset.t;delete cur.manual;S.sessions[t]=cur;render();save('sessions',t,cur)}
  else if(a==='rest'||a==='unrest')toggleDay(t);
  else if(a==='toggle')toggleDay(b.dataset.d);
