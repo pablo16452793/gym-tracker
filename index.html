@@ -120,6 +120,10 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .sheet .mus{justify-content:center;background:var(--bg);border-radius:16px;padding:10px;margin-top:8px}
 .sheet .body{width:150px;height:153px}
 .set .del{position:absolute;right:-6px;top:-8px;width:24px;height:24px;border-radius:50%;border:0;background:var(--mute);color:var(--card);font-size:15px;line-height:1;padding:0}
+.kv{margin-top:10px;font-size:14px}.kv b{font:800 italic 22px 'Barlow Condensed',sans-serif;color:var(--c)}
+.kbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px}.kbar i{display:block;height:100%;background:var(--c);border-radius:99px}
+.klist li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line);list-style:none}.klist{margin:0;padding:0}.klist li:last-child{border:0}.klist .kbar{grid-column:1/-1;margin:0}
+.pf{display:grid;grid-template-columns:1fr 1fr;gap:10px}.pf label{font-size:13px;color:var(--mute)}
 .addset{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;margin-top:12px;min-height:46px;border-radius:12px;border:2px dashed var(--line);background:transparent;color:var(--mute);font-weight:700}
 .addset b{font-size:22px;line-height:1}
 .sheet .fertig{display:block;width:100%;margin-top:10px}
@@ -207,7 +211,7 @@ rest:[],timer:180};
 {let d='2026-12-08';for(let i=0;i<400;i++){DEF.rest.push(d);d=addD(d,3)}}
 
 let openEx=null;const extra={};
-let S={sessions:{},weights:{},plan:null,health:{}},db=null,mode='load',view='start',weekOff=0,monOff=0,selDay=null,pending=false,histEx='t1',obs=[],pDraft=null,msg='';
+let S={sessions:{},weights:{},plan:null,health:{},profile:{}},db=null,mode='load',view='start',weekOff=0,monOff=0,selDay=null,pending=false,histEx='t1',obs=[],pDraft=null,msg='';
 const draft={};
 const plan=()=>S.plan||DEF;
 const today=()=>ds(new Date());
@@ -323,6 +327,56 @@ function vHeute(){
  ex.forEach((e,i)=>h+=exRow(e,t,s,i,e.id===curId));
  return h;
 }
+/* ---------- Kraft-Vergleich ----------
+ Median-Verhältnis 1RM/Körpergewicht (Männer, ~75 kg, 20–39 J., trainierende Leute), an öffentlichen Strength-Standards orientiert.
+ Wert pro Seite/Hantel bei einarmigen Übungen. lo = untere Kategorie (für Frauen-Faktor). */
+const STD=[
+ [['latzug','lat pull','pulldown'],.95,'up'],[['brustpresse','chest press','bankdr','bench'],1.0,'up'],
+ [['enges rudern','seated row','kabelrudern'],.95,'up'],[['breites rudern','rudern','row'],.85,'up'],
+ [['butterfly','fly','flys'],.75,'up'],[['seitliche schulter','seitheben','lateral'],.2,'up'],
+ [['hintere schulter','reverse','rear'],.17,'up'],[['schulterdr','shoulder press'],.7,'up'],
+ [['crunch','bauch'],.9,'core'],[['beinstrecker','leg ext'],1.0,'low'],[['beinbeuger','leg curl'],.75,'low'],
+ [['wade','calf'],1.3,'low'],[['beinpresse','leg press'],2.5,'low'],[['kniebeuge','squat'],1.4,'low'],
+ [['preacher','scott'],.45,'up'],[['hammer'],.4,'up'],[['curl'],.45,'up'],
+ [['pushdown','trizepsdr'],.55,'up'],[['trizeps','tricep','skull','french'],.55,'up']];
+const stdFor=name=>{const n=String(name).toLowerCase();for(const [k,m,c] of STD)if(k.some(x=>n.includes(x)))return{m,c};return null};
+const e1rm=x=>x&&x.kg>0&&x.reps>0?x.kg*(x.reps<=1?1:1+Math.min(x.reps,20)/30):0;
+function best1rm(id){let b=0;for(const k in S.sessions)for(const x of setsOf(S.sessions[k],id))b=Math.max(b,e1rm(x));return b}
+function curBW(){let l=null;for(const k in S.weights)if(!l||k>l)l=k;return l?S.weights[l].kg:null}
+function profOk(){const p=S.profile||{};return !!(p.height>0&&p.sex&&curBW())}
+const Phi=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),q=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-q:q};
+function strengthPct(e){
+ const sd=stdFor(e.name);if(!sd||!profOk())return null;const rm=best1rm(e.id);if(!rm)return null;
+ const p=S.profile,bw=curBW(),age=+p.age||25;
+ let exp=sd.m*75*Math.pow(bw/75,.67)*Math.pow(p.height/178,.4);
+ if(p.sex==='f')exp*=sd.c==='up'?.6:sd.c==='core'?.7:.75;
+ exp*=age<20?Math.max(.8,1-.03*(20-age)):age>40?Math.max(.6,1-.01*(age-40)):1;
+ const z=Math.log(rm/exp)/(rm>exp?.35:.5);
+ return Math.max(1,Math.min(99,Math.round(Phi(z)*100)));
+}
+const whoTxt=()=>(S.profile&&S.profile.sex==='f'?'der Frauen':'der Männer')+' im Gym mit deinen Körperdaten';
+function kvHTML(e){const v=strengthPct(e);if(v==null)return'';return `<div class="kv">Stärker als <b>${v} %</b> <span class="meta">${whoTxt()}</span><div class="kbar"><i style="width:${v}%"></i></div></div>`}
+function vProfile(){
+ const p=S.profile||{},bw=curBW();
+ const rows=allEx().map(e=>({e,v:strengthPct(e)})).filter(r=>r.v!=null);
+ let list='';
+ if(!profOk())list='<p class="meta" style="margin-bottom:0">Trag Größe, Gewicht und Geschlecht ein, dann siehst du hier pro Übung, stärker als wie viel Prozent du bist.</p>';
+ else if(!rows.length)list='<p class="meta" style="margin-bottom:0">Sobald du Sätze eingetragen hast, erscheint hier dein Vergleich.</p>';
+ else list=`<p class="meta" style="margin:12px 0 4px">Stärker als … ${whoTxt()} (bester Satz)</p><ul class="klist">${rows.map(r=>`<li><span>${esc(r.e.name)}</span><b>${r.v} %</b><span class="kbar"><i style="width:${r.v}%"></i></span></li>`).join('')}</ul>`;
+ return `<h2 style="margin-top:8px">Körperdaten</h2><div class="card"><div class="pf">
+ <div><label for="pfh">Größe (cm)</label><input id="pfh" inputmode="numeric" value="${p.height?esc(p.height):''}" placeholder="z. B. 180"></div>
+ <div><label for="pfw">Gewicht (kg)</label><input id="pfw" inputmode="decimal" value="${bw?esc(fk(bw)):''}" placeholder="z. B. 75"></div>
+ <div><label for="pfa">Alter</label><input id="pfa" inputmode="numeric" value="${p.age?esc(p.age):''}" placeholder="z. B. 19"></div>
+ <div><label for="pfs">Geschlecht</label><select id="pfs"><option value="">–</option><option value="m" ${p.sex==='m'?'selected':''}>Mann</option><option value="f" ${p.sex==='f'?'selected':''}>Frau</option></select></div></div>
+ <p style="margin-bottom:0"><button class="btn go" data-act="saveprof">Speichern</button> <span class="meta" id="pfmsg"></span></p>${list}</div>`;
+}
+function saveProfile(){
+ const h=num($('#pfh').value),w=num($('#pfw').value),a=num($('#pfa').value),sx=$('#pfs').value;
+ if(h!=null&&(h<100||h>250)||w!=null&&(w<20||w>400)||a!=null&&(a<10||a>100)){$('#pfmsg').textContent='Bitte Zahlen prüfen.';return}
+ const p={};if(h!=null)p.height=Math.round(h);if(a!=null)p.age=Math.round(a);if(sx)p.sex=sx;S.profile=p;
+ const t=today();if(w!=null&&w!==curBW()){S.weights[t]={date:t,kg:w}}
+ saveLocal();render();toast('Körperdaten gespeichert');
+}
 const vol=s=>{let v=0;if(s&&s.sets)for(const id in s.sets)for(const x of Object.values(s.sets[id]||{}))if(x)v+=x.kg*x.reps;return v};
 function stats(v){const n=Object.values(S.sessions).filter(trained).length;
  return `<div class="stats"><div class="stat"><b>${weekCount()}/5</b><span>diese Woche</span></div><div class="stat"><b>${n}</b><span>Workouts gesamt</span></div><div class="stat"><b>${v>=1000?fk(Math.round(v/100)/10)+'t':fk(v)}</b><span>${v>=1000?'Tonnen':'kg'} heute</span></div></div>`}
@@ -338,7 +392,7 @@ function sheetHTML(){
  const t=today(),e=openEx&&allEx().find(x=>x.id===openEx);if(!e)return'';
  const s=S.sessions[t],o=s&&s.sets&&s.sets[e.id]||{},sg=suggest(e,t),pb=prevBest(e.id,t),n=rowsOf(e,t,s);
  let h=`<div class="sheet-bg" data-act="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(e.name)}"><div class="grip"></div>
- <div class="sh"><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.</span></div><button class="x" data-act="close" aria-label="Schließen">×</button></div>${musRow(e)}
+ <div class="sh"><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.</span></div><button class="x" data-act="close" aria-label="Schließen">×</button></div>${musRow(e)}${kvHTML(e)}
  <div class="last">${sg.last?`Letztes Mal (${nice(sg.date)}): <b>${esc(sg.last)}</b>`:'Erstes Mal: such dir ein Gewicht, das du sauber schaffst.'}</div>${sg.txt?`<div class="sug">${esc(sg.txt)}</div>`:''}`;
  for(let i=0;i<n;i++){
   const d=o[i],k=t+'|'+e.id+'|'+i,dr=draft[k]||{},isPr=d&&pb!==null&&d.kg>pb,canDel=!d&&i===n-1&&i>=e.sets&&!Object.keys(o).some(x=>o[x]&&+x>i);
@@ -477,7 +531,7 @@ function vVerlauf(){
  return `<h2 style="margin-top:8px">Körpergewicht</h2><div class="card"><div class="row"><input id="bw" inputmode="decimal" placeholder="Gewicht heute in kg" value="${w?esc(fk(w.kg)):''}" aria-label="Körpergewicht heute"><button class="btn go" data-act="bw">Speichern</button></div>
  <div class="meta" style="margin-top:8px">${info||'Noch kein Eintrag. Am besten morgens nüchtern wiegen.'}</div><div class="fig" id="fw"><svg></svg></div></div>
  <h2>Übung</h2><div class="card"><select id="exsel" aria-label="Übung wählen">${opts}</select>
- <div class="meta" style="margin-top:8px">${pb!==null?`Bestleistung: <b>${fk(pb)} kg</b> · `:''}schwerster Satz pro Training</div><div class="fig" id="fe"><svg></svg></div>
+ <div class="meta" style="margin-top:8px">${pb!==null?`Bestleistung: <b>${fk(pb)} kg</b> · `:''}schwerster Satz pro Training</div>${ex?kvHTML(ex):''}<div class="fig" id="fe"><svg></svg></div>
  <ul class="hist">${rows.slice(0,12).map(d=>`<li><span>${nice(d)}</span><b>${esc(setsOf(S.sessions[d],histEx).map(x=>fk(x.kg)+' × '+x.reps).join(' · '))}</b></li>`).join('')||'<li class="meta">Noch keine Sätze für '+esc(ex?.name||'')+'.</li>'}</ul></div>`;
 }
 function drawHist(){
@@ -510,7 +564,7 @@ function vPlan(){
  ${['sets','min','max','inc'].map(f=>`<input inputmode="decimal" data-g="${g}" data-id="${esc(e.id)}" data-pf="${f}" value="${esc(f==='inc'?fk(e[f]):e[f])}" aria-label="${f}">`).join('')}
  <button data-act="del" data-g="${g}" data-id="${esc(e.id)}" aria-label="${esc(e.name)} entfernen">×</button></div>`).join('')}
  <button class="btn" data-act="add" data-g="${g}" style="margin-top:8px">+ Übung</button></div>`;
- return `${grp('torso')}${grp('limbs')}
+ return `${vProfile()}${grp('torso')}${grp('limbs')}
  <h2>Pausentimer</h2><div class="card"><label class="meta" for="ptimer">Sekunden</label><input id="ptimer" inputmode="numeric" value="${esc(pDraft.timer||180)}"></div>
  <p><button class="btn go" data-act="saveplan">Plan speichern</button> <span class="meta" id="pmsg"></span></p>
  ${vIOS()}
@@ -630,7 +684,7 @@ function vIOS(){
 
 /* ---------- Speicher ---------- */
 const LS='gym-v1';
-function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.sessions=j.sessions||{};S.weights=j.weights||{};S.health=j.health||{};S.plan=j.plan||null}}catch(e){}}
+function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){S.sessions=j.sessions||{};S.weights=j.weights||{};S.health=j.health||{};S.profile=j.profile||{};S.plan=j.plan||null}}catch(e){}}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 async function save(col,id,obj){if(mode==='db'){try{await db.doc(col+'/'+id).set(obj)}catch(e){msg='Speichern fehlgeschlagen. Prüfe die Verbindung.';render()}}else saveLocal()}
 async function remove(col,id){if(mode==='db'){try{await db.doc(col+'/'+id).delete()}catch(e){}}else saveLocal()}
@@ -657,7 +711,7 @@ document.addEventListener('input',ev=>{
  if(el.dataset.pf&&pDraft){const e=pDraft[el.dataset.g].find(x=>x.id===el.dataset.id);if(e)e[el.dataset.pf]=el.value}
 });
 document.addEventListener('change',ev=>{if(ev.target.id==='exsel'){histEx=ev.target.value;render()}
- if(ev.target.id==='imp'&&ev.target.files[0]){ev.target.files[0].text().then(t=>{const j=JSON.parse(t);if(!j.sessions||!j.plan)throw 0;S.sessions=j.sessions;S.weights=j.weights||{};S.health=j.health||{};S.plan=j.plan;pDraft=null;saveLocal();render();toast('Backup geladen')}).catch(()=>toast('Datei passt nicht'))}});
+ if(ev.target.id==='imp'&&ev.target.files[0]){ev.target.files[0].text().then(t=>{const j=JSON.parse(t);if(!j.sessions||!j.plan)throw 0;S.sessions=j.sessions;S.weights=j.weights||{};S.health=j.health||{};if(j.profile)S.profile=j.profile;S.plan=j.plan;pDraft=null;saveLocal();render();toast('Backup geladen')}).catch(()=>toast('Datei passt nicht'))}});
 document.addEventListener('click',ev=>{
  const tb=ev.target.closest('[data-view]');if(tb){if(view==='plan'&&tb.dataset.view!=='plan')pDraft=null;view=tb.dataset.view;msg='';render();scrollTo(0,0);return}
  const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,t=today();
@@ -676,10 +730,11 @@ document.addEventListener('click',ev=>{
  else if(a==='add'){const g=b.dataset.g;pDraft[g].push({id:g[0]+Date.now().toString(36),name:'Neue Übung',sets:2,min:8,max:12,inc:2.5});render()}
  else if(a==='del'){const g=b.dataset.g;pDraft[g]=pDraft[g].filter(e=>e.id!==b.dataset.id);render()}
  else if(a==='saveplan')savePlan();
- else if(a==='copy'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan(),health:S.health},null,1);
+ else if(a==='saveprof')saveProfile();
+ else if(a==='copy'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan(),health:S.health,profile:S.profile},null,1);
   const show=()=>{const ta=document.createElement('textarea');ta.value=j;ta.readOnly=true;$('#cpy').replaceChildren(ta);ta.select()};
   try{navigator.clipboard.writeText(j).then(()=>{$('#cpy').textContent='Kopiert.'},show)}catch(e){show()}}
- else if(a==='export'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan(),health:S.health},null,1),f=new File([j],'gym-backup-'+today()+'.json',{type:'application/json'});
+ else if(a==='export'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan(),health:S.health,profile:S.profile},null,1),f=new File([j],'gym-backup-'+today()+'.json',{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Gym Backup'}).catch(()=>{});
   else{const u=URL.createObjectURL(f),l=document.createElement('a');l.href=u;l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}}
  else if(a==='t30'){tEnd=Math.max(tEnd,Date.now())+30000;try{localStorage.setItem('gym-timer',tEnd)}catch(e){}runTimer()}
