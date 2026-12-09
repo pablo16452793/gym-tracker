@@ -30,10 +30,10 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .kbody text{font:600 9px Barlow,sans-serif;fill:var(--mute)}
 .kbody .bb,.kbody .km{fill:color-mix(in srgb,var(--ink) 17%,var(--card))}
 .kbody .km{cursor:pointer;stroke:var(--card);stroke-width:.4}.kbody .ksel{stroke:var(--ink);stroke-width:1.3}
-.kleg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:8px}
-.kgr{flex:1}.kgr>i{display:block;height:10px;border-radius:99px;background:linear-gradient(90deg,hsl(0 72% 46%),hsl(60 72% 46%),hsl(120 72% 46%))}
-.kng{display:flex;align-items:center;gap:5px;margin-left:6px}.kng i{width:12px;height:12px;border-radius:50%;background:color-mix(in srgb,var(--ink) 17%,var(--card))}
-.ksc{display:flex;justify-content:space-between;margin-top:3px;font-size:11px}.kng{align-self:flex-start}
+.ktl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;margin-top:10px;font-size:12px;color:var(--mute)}
+.ktl span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}.ktl b{color:var(--ink);font-size:13px}
+.ktl i{width:100%;height:9px;border-radius:99px;margin-bottom:3px}.ktl i.ng{background:color-mix(in srgb,var(--ink) 17%,var(--card))}
+.tier{display:inline-block;padding:0 8px;border-radius:999px;background:var(--t);color:#fff;font:800 italic 13px/1.5 'Barlow Condensed',sans-serif;letter-spacing:.3px;vertical-align:1px;text-shadow:0 1px 1px rgba(0,0,0,.25)}
 .kdet{margin-top:10px;padding:12px;border-radius:14px;background:var(--bg)}.kdet>b{font-size:17px}.kdet .klist{margin-top:6px}
 .kall summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}.kall li{cursor:pointer}
 </style></head><body>
@@ -390,14 +390,14 @@ function strengthPct(e){
  return Math.max(1,Math.min(99,Math.round(Phi(z)*100)));
 }
 const whoTxt=()=>(S.profile&&S.profile.sex==='f'?'der Frauen':'der Männer')+' im Gym mit deinen Körperdaten';
-function kvHTML(e){const v=strengthPct(e);if(v==null)return'';return `<div class="kv">Stärker als <b>${v} %</b> <span class="meta">${whoTxt()}</span><div class="kbar"><i style="width:${v}%"></i></div></div>`}
+function kvHTML(e){const v=strengthPct(e);if(v==null)return'';return `<div class="kv">Stärker als <b>${v} %</b> ${tierTag(v)} <span class="meta">${whoTxt()}</span><div class="kbar"><i style="width:${v}%"></i></div></div>`}
 function vProfile(){
  const p=S.profile||{},bw=curBW();
  const rows=allEx().map(e=>({e,v:strengthPct(e)})).filter(r=>r.v!=null);
  let list='';
  if(!profOk())list='<p class="meta" style="margin-bottom:0">Trag Größe, Gewicht und Geschlecht ein, dann siehst du hier pro Übung, stärker als wie viel Prozent du bist.</p>';
  else if(!rows.length)list='<p class="meta" style="margin-bottom:0">Sobald du Sätze eingetragen hast, erscheint hier dein Vergleich.</p>';
- else list=`<p class="meta" style="margin:12px 0 4px">Stärker als … ${whoTxt()} (bester Satz)</p><ul class="klist">${rows.map(r=>`<li><span>${esc(r.e.name)}</span><b>${r.v} %</b><span class="kbar"><i style="width:${r.v}%"></i></span></li>`).join('')}</ul>`;
+ else list=`<p class="meta" style="margin:12px 0 4px">Stärker als … ${whoTxt()} (bester Satz)</p><ul class="klist">${rows.map(r=>`<li><span>${esc(r.e.name)} ${tierTag(r.v)}</span><b>${r.v} %</b><span class="kbar"><i style="width:${r.v}%"></i></span></li>`).join('')}</ul>`;
  return `<h2 style="margin-top:8px">Körperdaten</h2><div class="card"><div class="pf">
  <div><label for="pfh">Größe (cm)</label><input id="pfh" inputmode="numeric" value="${p.height?esc(p.height):''}" placeholder="z. B. 180"></div>
  <div><label for="pfw">Gewicht (kg)</label><input id="pfw" inputmode="decimal" value="${bw?esc(fk(bw)):''}" placeholder="z. B. 75"></div>
@@ -537,7 +537,10 @@ const KG=[['chest','Brust',['chest']],['shF','Schulter vorne/seitlich',['deltF',
  ['biceps','Bizeps',['biceps']],['triceps','Trizeps',['triceps']],['fore','Unterarme',['fore']],['abs','Bauch',['abs']],['obl','seitlicher Bauch',['obl']],
  ['glute','Po',['glute']],['quad','Oberschenkel vorne',['quad']],['ham','Oberschenkel hinten',['ham']],['calf','Waden',['calf']]];
 const KSHAPE={deltF:'shF',calfF:'calf'};
-const kCol=v=>v==null?'':`hsl(${Math.round(v*1.2)} 72% 46%)`;
+const TIERS=[[0,'Eisen','#5f6670'],[20,'Bronze','#b8733a'],[40,'Silber','#8a9bb0'],[60,'Gold','#e6b000'],[75,'Platin','#2fb7a8'],[90,'Diamant','#4f8dff']];
+const tierOf=v=>{let t=TIERS[0];for(const x of TIERS)if(v>=x[0])t=x;return t};
+const kCol=v=>v==null?'':tierOf(v)[2];
+const tierTag=v=>v==null?'':`<span class="tier" style="--t:${tierOf(v)[2]}">${tierOf(v)[1]}</span>`;
 function muscleStrength(){
  const r={};for(const[g,n,ms]of KG)r[g]={g,n,ex:[],v:null};
  for(const e of allEx()){const mu=musclesFor(e.name),v=mu&&strengthPct(e);if(v==null)continue;
@@ -558,12 +561,12 @@ function vKraftKarte(){
  else if(!has.length)info='<p class="meta" style="margin:8px 0 0">Sobald du Sätze eingetragen hast, färben sich hier die Muskeln.</p>';
  else{
   const x=selMus&&r[selMus];
-  const det=x?`<div class="kdet"><b>${x.n}</b>${x.v!=null?`<div class="kv">Stärker als <b style="color:${kCol(x.v)}">${x.v} %</b> <span class="meta">${whoTxt()}</span></div><ul class="klist">${x.ex.map(o=>`<li><span>${esc(o.e.name)}</span><b>${o.v} %</b><span class="kbar"><i style="width:${o.v}%;background:${kCol(o.v)}"></i></span></li>`).join('')}</ul>`:'<div class="meta">Noch keine Daten: keine Übung in deinem Plan trainiert diesen Muskel als Hauptmuskel.</div>'}</div>`
-   :`<p class="meta" style="margin:8px 0 0">Tippe auf einen Muskel für Prozent und Übungen. Stärkster: <b style="color:var(--ink)">${has[0].n} ${has[0].v} %</b>${has.length>1?` · Schwächster: <b style="color:var(--ink)">${has[has.length-1].n} ${has[has.length-1].v} %</b>`:''}</p>`;
-  info=det+`<details class="kall"${selMus?" open":""}><summary>Alle Muskeln</summary><ul class="klist">${has.map(o=>`<li data-act="mus" data-m="${o.g}"><span>${o.n}</span><b>${o.v} %</b><span class="kbar"><i style="width:${o.v}%;background:${kCol(o.v)}"></i></span></li>`).join('')}</ul></details>`;
+  const det=x?`<div class="kdet"><b>${x.n}</b> ${tierTag(x.v)}${x.v!=null?`<div class="kv">Stärker als <b style="color:var(--ink)">${x.v} %</b> <span class="meta">${whoTxt()}</span></div><ul class="klist">${x.ex.map(o=>`<li><span>${esc(o.e.name)} ${tierTag(o.v)}</span><b>${o.v} %</b><span class="kbar"><i style="width:${o.v}%;background:${kCol(o.v)}"></i></span></li>`).join('')}</ul>`:'<div class="meta">Noch keine Daten: keine Übung in deinem Plan trainiert diesen Muskel als Hauptmuskel.</div>'}</div>`
+   :`<p class="meta" style="margin:8px 0 0">Tippe auf einen Muskel für Prozent und Übungen. Stärkster: <b style="color:var(--ink)">${has[0].n} ${has[0].v} %</b> ${tierTag(has[0].v)}${has.length>1?` · Schwächster: <b style="color:var(--ink)">${has[has.length-1].n} ${has[has.length-1].v} %</b> ${tierTag(has[has.length-1].v)}`:''}</p>`;
+  info=det+`<details class="kall"${selMus?" open":""}><summary>Alle Muskeln</summary><ul class="klist">${has.map(o=>`<li data-act="mus" data-m="${o.g}"><span>${o.n} ${tierTag(o.v)}</span><b>${o.v} %</b><span class="kbar"><i style="width:${o.v}%;background:${kCol(o.v)}"></i></span></li>`).join('')}</ul></details>`;
  }
  return `<h2>Deine Kraft</h2><div class="card"><div class="meta">Stärker als … ${whoTxt()}</div>${kBodySVG(r)}
- <div class="kleg"><div class="kgr"><i></i><div class="ksc"><span>0 % schwach</span><span>50 %</span><span>stark 100 %</span></div></div><span class="kng"><i></i>keine Daten</span></div>${info}</div>`;
+ <div class="ktl">${TIERS.map((x,i)=>`<span><i style="background:${x[2]}"></i><b>${x[1]}</b>${i<TIERS.length-1?x[0]+'–'+TIERS[i+1][0]:'ab '+x[0]} %</span>`).join('')}<span><i class="ng"></i><b>keine Daten</b></span></div>${info}</div>`;
 }
 
 /* ---------- Woche ---------- */
