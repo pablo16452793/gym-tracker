@@ -373,7 +373,7 @@ function vProfile(){
 function saveProfile(){
  const h=num($('#pfh').value),w=num($('#pfw').value),a=num($('#pfa').value),sx=$('#pfs').value;
  if(h!=null&&(h<100||h>250)||w!=null&&(w<20||w>400)||a!=null&&(a<10||a>100)){$('#pfmsg').textContent='Bitte Zahlen prüfen.';return}
- const p={};if(h!=null)p.height=Math.round(h);if(a!=null)p.age=Math.round(a);if(sx)p.sex=sx;S.profile=p;
+ const p={};if(S.profile&&S.profile.goal)p.goal=S.profile.goal;if(h!=null)p.height=Math.round(h);if(a!=null)p.age=Math.round(a);if(sx)p.sex=sx;S.profile=p;
  const t=today();if(w!=null&&w!==curBW()){S.weights[t]={date:t,kg:w}}
  saveLocal();render();toast('Körperdaten gespeichert');
 }
@@ -525,32 +525,39 @@ function vVerlauf(){
  document.documentElement.style.setProperty('--c',COL.limbs);
  const t=today(),w=S.weights[t],ws=Object.values(S.weights).sort((a,b)=>a.date<b.date?-1:1);
  let info='';if(ws.length){const l=ws[ws.length-1],f=ws[0],dlt=l.kg-f.kg;info=`Zuletzt <b>${fk(l.kg)} kg</b> am ${nice(l.date)}${ws.length>1?` · seit ${nice(f.date)}: ${dlt>0?'+':''}${fk(dlt)} kg`:''}`}
+ const goal=goalKg();let ginfo='';
+ if(goal&&ws.length){const l=ws[ws.length-1].kg,f=ws[0].kg,rest=Math.round((goal-l)*10)/10;
+  if(rest===0||(f!==goal&&Math.sign(goal-f)!==Math.sign(rest)))ginfo=`<b>Ziel erreicht!</b> 🎉`;
+  else{const pc=f!==goal?Math.max(0,Math.min(100,Math.round((l-f)/(goal-f)*100))):0;ginfo=`Noch <b>${fk(Math.abs(rest))} kg</b> ${rest<0?'abnehmen':'zunehmen'} bis ${fk(goal)} kg${ws.length>1&&f!==goal?` · ${pc} % geschafft`:''}`}}
  if(!allEx().some(e=>e.id===histEx))histEx=allEx()[0]?.id;
  const opts=['torso','limbs'].map(g=>`<optgroup label="${NAMES[g]}">${plan()[g].map(e=>`<option value="${esc(e.id)}" ${e.id===histEx?'selected':''}>${esc(e.name)}</option>`).join('')}</optgroup>`).join('');
  const ex=allEx().find(e=>e.id===histEx),rows=Object.keys(S.sessions).filter(d=>setsOf(S.sessions[d],histEx).length).sort().reverse(),pb=prevBest(histEx,'9999');
  return `<h2 style="margin-top:8px">Körpergewicht</h2><div class="card"><div class="row"><input id="bw" inputmode="decimal" placeholder="Gewicht heute in kg" value="${w?esc(fk(w.kg)):''}" aria-label="Körpergewicht heute"><button class="btn go" data-act="bw">Speichern</button></div>
- <div class="meta" style="margin-top:8px">${info||'Noch kein Eintrag. Am besten morgens nüchtern wiegen.'}</div><div class="fig" id="fw"><svg></svg></div></div>
+ <div class="meta" style="margin-top:8px">${info||'Noch kein Eintrag. Am besten morgens nüchtern wiegen.'}</div>${ginfo?`<div class="meta" style="margin-top:4px;color:var(--ink)">${ginfo}</div>`:''}<div class="fig" id="fw"><svg></svg></div>
+ <div class="row" style="margin-top:8px"><input id="goal" inputmode="decimal" placeholder="Zielgewicht in kg" value="${goal?esc(fk(goal)):''}" aria-label="Zielgewicht"><button class="btn" data-act="goal">${goal?'Ziel ändern':'Ziel setzen'}</button></div></div>
  <h2>Übung</h2><div class="card"><select id="exsel" aria-label="Übung wählen">${opts}</select>
  <div class="meta" style="margin-top:8px">${pb!==null?`Bestleistung: <b>${fk(pb)} kg</b> · `:''}schwerster Satz pro Training</div>${ex?kvHTML(ex):''}<div class="fig" id="fe"><svg></svg></div>
  <ul class="hist">${rows.slice(0,12).map(d=>`<li><span>${nice(d)}</span><b>${esc(setsOf(S.sessions[d],histEx).map(x=>fk(x.kg)+' × '+x.reps).join(' · '))}</b></li>`).join('')||'<li class="meta">Noch keine Sätze für '+esc(ex?.name||'')+'.</li>'}</ul></div>`;
 }
 function drawHist(){
- chart($('#fw'),Object.values(S.weights).map(w=>({x:w.date,y:w.kg})));
+ chart($('#fw'),Object.values(S.weights).map(w=>({x:w.date,y:w.kg})),goalKg());
  chart($('#fe'),Object.keys(S.sessions).map(d=>{const a=setsOf(S.sessions[d],histEx);return a.length?{x:d,y:Math.max(...a.map(z=>z.kg))}:null}).filter(Boolean));
 }
-function chart(fig,pts){
+const goalKg=()=>{const g=S.profile&&+S.profile.goal;return g>0?g:null};
+function chart(fig,pts,goal){
  if(!fig)return;const s=fig.querySelector('svg');pts.sort((a,b)=>a.x<b.x?-1:1);const col=COL.limbs;
  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;
   if(pts.length<2){s.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="currentColor" opacity=".55" font-size="14">${pts.length?'Ab dem zweiten Eintrag erscheint hier die Kurve':'Noch keine Einträge'}</text>`;return}
-  const xs=pts.map(p=>pd(p.x).getTime()),ys=pts.map(p=>p.y);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const xs=pts.map(p=>pd(p.x).getTime()),ys=pts.map(p=>p.y);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys,goal??Infinity),y1=Math.max(...ys,goal??-Infinity);
   if(y0===y1){y0-=1;y1+=1}const py=(y1-y0)*.15;y0-=py;y1+=py;
   const L=44,R=14,T=14,B=26,X=v=>L+(v-x0)/((x1-x0)||1)*(W-L-R),Y=v=>T+(1-(v-y0)/(y1-y0))*(H-T-B);
   let g='';for(let i=0;i<=3;i++){const v=y0+(y1-y0)*i/3;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${fk(Math.round(v*10)/10)}</text>`}
   const line=pts.map((p,i)=>(i?'L':'M')+X(xs[i]).toFixed(1)+' '+Y(p.y).toFixed(1)).join('');
   const area=line+`L${X(xs[xs.length-1]).toFixed(1)} ${H-B}L${X(xs[0]).toFixed(1)} ${H-B}Z`;
   const dots=W<520?'':pts.map((p,i)=>`<circle cx="${X(xs[i])}" cy="${Y(p.y)}" r="3.5" fill="${col}"/>`).join('');
-  const lx=X(xs[xs.length-1]),ly=Y(ys[ys.length-1]);
-  s.innerHTML=`<defs><linearGradient id="ga${fig.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`+g+`<path d="${area}" fill="url(#ga${fig.id})"/><path d="${line}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`+dots+`<circle cx="${lx}" cy="${ly}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`+
+  const lx=X(xs[xs.length-1]),ly=Y(ys[ys.length-1]),GC='#1f9d55';
+  const gl=goal?`<line x1="${L}" x2="${W-R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="${GC}" stroke-width="2" stroke-dasharray="6 5"/><text x="${W-R}" y="${Y(goal)+(Y(goal)<T+16?16:-6)}" text-anchor="end" font-size="12" font-weight="700" fill="${GC}">Ziel ${fk(goal)} kg</text>`:'';
+  s.innerHTML=`<defs><linearGradient id="ga${fig.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`+g+gl+`<path d="${area}" fill="url(#ga${fig.id})"/><path d="${line}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`+dots+`<circle cx="${lx}" cy="${ly}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`+
   `<text x="${L}" y="${H-6}" font-size="12" fill="currentColor" opacity=".6">${nice(pts[0].x)}</text><text x="${W-R}" y="${H-6}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${nice(pts[pts.length-1].x)}</text>`};
  const ro=new ResizeObserver(draw);ro.observe(s);obs.push(ro);
 }
@@ -731,6 +738,7 @@ document.addEventListener('click',ev=>{
  else if(a==='del'){const g=b.dataset.g;pDraft[g]=pDraft[g].filter(e=>e.id!==b.dataset.id);render()}
  else if(a==='saveplan')savePlan();
  else if(a==='saveprof')saveProfile();
+ else if(a==='goal'){const v=$('#goal').value.trim(),kg=num(v);if(v&&(kg==null||kg<20||kg>400)){toast('Bitte Zahl prüfen');return}S.profile={...(S.profile||{})};if(kg)S.profile.goal=kg;else delete S.profile.goal;saveLocal();render();toast(kg?'Ziel gespeichert':'Ziel entfernt')}
  else if(a==='copy'){const j=JSON.stringify({sessions:S.sessions,weights:S.weights,plan:plan(),health:S.health,profile:S.profile},null,1);
   const show=()=>{const ta=document.createElement('textarea');ta.value=j;ta.readOnly=true;$('#cpy').replaceChildren(ta);ta.select()};
   try{navigator.clipboard.writeText(j).then(()=>{$('#cpy').textContent='Kopiert.'},show)}catch(e){show()}}
