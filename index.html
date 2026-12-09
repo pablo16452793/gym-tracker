@@ -32,6 +32,11 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .kbody .bb,.mbody .bb{fill:color-mix(in srgb,var(--ink) 13%,var(--card))}.kbody .hair,.mbody .hair{fill:color-mix(in srgb,var(--ink) 45%,var(--card))}
 .kbody .km,.mbody .km{fill:color-mix(in srgb,var(--ink) 20%,var(--card))}
 .kbody .km{cursor:pointer}.kbody .ksel{stroke:var(--ink);stroke-width:7}
+.coach .chd{display:flex;align-items:center;gap:10px;margin-bottom:4px}.coach .chd b{font:800 italic 22px/1.1 'Barlow Condensed',sans-serif}
+.coach .cav{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--ink);font-size:20px;flex:none}
+.ctips{list-style:none;margin:0;padding:0}.ctips li{display:flex;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.ctips li:first-child{border-top:0}
+.ctips .ci{font-size:20px;line-height:1.3;flex:none;width:26px;text-align:center}.ctips b{font-size:16px}.ctips .cx{font-size:14px;color:var(--mute);margin-top:2px}.ctips .cx b{color:var(--ink);font-size:14px}
+.ctips .cl{margin:4px 0 0;padding-left:18px}.ctips .cl li{display:list-item;padding:1px 0;border:0}.ctips .btn{margin-top:8px;min-height:36px;padding:0 12px;font-size:14px}.coach .cmore{width:100%;margin-top:4px}
 .kcred{font-size:11px;color:var(--mute);margin:10px 0 0;opacity:.8}
 .ktl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px;margin-top:10px;font-size:12px;color:var(--mute)}
 .ktl span{display:flex;flex-direction:column;align-items:flex-start;line-height:1.25}.ktl b{color:var(--ink);font-size:13px}
@@ -348,7 +353,7 @@ function vStart(){
   cells+=`<button class="cday ${r.type} ${r.st}${d===t?' today':''}${d===selDay?' sel':''}" data-act="cal" data-d="${d}" aria-label="${nice(d)}: ${lab}"><span class="dn">${pd(d).getDate()}</span><span class="tg">${r.st==='past'?'·':tg}</span><span class="du">${fdurS(m)}</span></button>`;
  }
  const go=info.type==='rest'?'':`<button class="btn go go-today" data-view="heute">${trained(S.sessions[t])?'Heutiges Training ansehen':'Heute: '+NAMES[info.type]+' starten'}</button>`;
- return `${vKraftKarte(1)}${go}${healthCard(t)}<div class="mh"><div><div class="meta">Trainingskalender</div><div class="cd">${MON[mo]} ${y}</div></div>
+ return `${vKraftKarte(1)}${vCoach()}${go}${healthCard(t)}<div class="mh"><div><div class="meta">Trainingskalender</div><div class="cd">${MON[mo]} ${y}</div></div>
  <div class="sw"><button data-act="mon" data-d="-1" aria-label="Voriger Monat">‹</button><button data-act="mon" data-d="0">Jetzt</button><button data-act="mon" data-d="1" aria-label="Nächster Monat">›</button></div></div>
  <div class="stats"><div class="stat"><b>${n}</b><span>Trainings</span></div><div class="stat"><b>${nt} / ${nl}</b><span>Torso / Limbs</span></div><div class="stat"><b>${nd?fdurS(Math.round(mins/nd)):'–'}</b><span>Ø Dauer</span></div></div>
  <div class="card"><div class="cal">${cells}</div>
@@ -428,8 +433,9 @@ const stagHTML=e=>stagnant(e.id)?`<p class="warn stg"><b>Stagniert:</b> 3 Traini
 function curBW(){let l=null;for(const k in S.weights)if(!l||k>l)l=k;return l?S.weights[l].kg:null}
 function profOk(){const p=S.profile||{};return !!(p.height>0&&p.sex&&curBW())}
 const Phi=z=>{const t=1/(1+.2316419*Math.abs(z)),d=.3989423*Math.exp(-z*z/2),q=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-q:q};
-function strengthPct(e){
- const sd=stdFor(e.name);if(!sd||!profOk())return null;const rm=best1rm(e.id);if(!rm)return null;
+function strengthPct(e){const rm=best1rm(e.id);return rm?pctFromRm(e,rm):null}
+function pctFromRm(e,rm){
+ const sd=stdFor(e.name);if(!sd||!profOk()||!(rm>0))return null;
  const p=S.profile,bw=curBW(),age=+p.age||25;
  let exp=sd.m*75*Math.pow(bw/75,.67)*Math.pow(p.height/178,.4);
  if(p.sex==='f')exp*=sd.c==='up'?.6:sd.c==='core'?.7:.75;
@@ -667,6 +673,143 @@ function saveMasse(){
  for(const[k]of MASS){const el=$('#ms_'+k);if(!el)continue;const raw=el.value.trim();if(!raw){continue}const v=num(raw);if(v==null||v<10||v>250){bad=true;continue}o.v[k]=v;n++}
  if(bad){toast('Bitte Zahlen prüfen');return}if(!n){toast('Nichts eingetragen');return}
  S.measures={...(S.measures||{}),[t]:o};saveLocal();render();toast('Maße gespeichert')
+}
+
+/* ---------- Coach (Start, unter dem Körper) ----------
+ Regel-Coach: offline, ohne KI, keine Daten nach außen. Baut aus vorhandenen Funktionen (suggest, stagnant, strengthPct,
+ muscleStrength, muscleVol, goalKg, S.health, S.measures) Hinweise mit Priorität p; die Karte zeigt die 4 wichtigsten. */
+let coachAll=false;
+const dDiff=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const firstDay=()=>{let f=null;for(const k in S.sessions)if(trained(S.sessions[k])&&(!f||k<f))f=k;return f};
+function lastTrained(t){let b=null;for(const k in S.sessions)if(k<t&&trained(S.sessions[k])&&(!b||k>b))b=k;return b}
+function prsIn(from,to){const r=[];for(const d of Object.keys(S.sessions).filter(k=>k>=from&&k<=to).sort())for(const e of allEx()){const v=best1Of(S.sessions[d],e.id);if(!v)continue;const p=prevBest1rm(e.id,d);if(p>0&&v>p+1e-9)r.push({e,d,v,p})}return r}
+const uniqNames=a=>[...new Set(a.map(x=>x.e.name))];
+const listTxt=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' und '+a[a.length-1];
+// 1RM, das für einen Prozentwert nötig ist (Umkehrung von pctFromRm per Halbierung)
+function rmFor(e,pct){let lo=1,hi=1500;if((pctFromRm(e,hi)||0)<pct)return null;for(let i=0;i<40;i++){const m=(lo+hi)/2;(pctFromRm(e,m)||0)>=pct?hi=m:lo=m}return hi}
+const roundInc=(kg,inc,up)=>{inc=+inc>0?+inc:1;return Math.round((up?Math.ceil(kg/inc-1e-9):Math.round(kg/inc))*inc*100)/100};
+function lastTopKg(id,t){let b=null;for(const k in S.sessions)if(k<t&&setsOf(S.sessions[k],id).length&&(!b||k>b))b=k;return b?Math.max(...setsOf(S.sessions[b],id).map(x=>x.kg)):null}
+// Verpasste Trainings in [from,to): zwischen zwei Trainings ist nach Limbs 1 Rest-Tag normal (Zyklus Torso → Limbs → Rest),
+// oder so viele Tage, wie im Plan als Rest stehen. Alles darüber zählt als verpasst.
+function missedIn(from,to){
+ const t=today(),ds=Object.keys(S.sessions).filter(k=>k<t&&trained(S.sessions[k])).sort(),rest=new Set(plan().rest||[]);let n=0;
+ ds.forEach((a,i)=>{const b=ds[i+1]||t,B=[];for(let d=addD(a,1);d<b;d=addD(d,1))B.push(d);
+  const ok=Math.max(S.sessions[a].type==='limbs'?1:0,B.filter(d=>rest.has(d)).length),m=B.slice(Math.min(ok,B.length));
+  n+=m.filter(d=>d>=from&&d<to).length});
+ return n;
+}
+function wSlope(pts){const n=pts.length,xs=pts.map(p=>pd(p.date)/864e5),mx=xs.reduce((a,b)=>a+b,0)/n,my=pts.reduce((a,p)=>a+p.kg,0)/n;let q=0,r=0;pts.forEach((p,i)=>{q+=(xs[i]-mx)*(p.kg-my);r+=(xs[i]-mx)**2});return r?q/r*7:0}
+
+function coachTips(){
+ const t=today(),T=[],info=project(t,t)[t],ty=info.type,s=S.sessions[t],nS=Object.values(S.sessions).filter(x=>trained(x)&&hasSets(x)).length,f=firstDay();
+ const add=(p,ic,ti,x,btn)=>T.push({p,ic,ti,x,btn});
+ const rest=new Set(plan().rest||[]),todayEx=ty==='rest'?[]:plan()[ty];
+
+ // Start ohne Daten
+ if(!nS)add(95,'👋','Willkommen, ich bin dein Coach','Trag dein erstes Training ein. Danach sag ich dir vor jeder Einheit, wie viel du steigern kannst, und melde mich bei Rekorden und Stillstand.',ty!=='rest'?['heute','Training starten']:null);
+ if(!profOk())add(nS?55:85,'📏','Körperdaten fehlen','Mit Größe, Gewicht und Geschlecht vergleiche ich deine Kraft mit anderen und finde deine schwächste Muskelgruppe.',['plan','Eintragen']);
+
+ // Tages-Briefing
+ if(ty==='rest'){
+  const p=project(t,addD(t,7)),nd=Object.keys(p).find(d=>d>t&&p[d].type!=='rest');
+  add(70,'🛌','Heute ist Rest',`Muskeln wachsen in der Pause.${nd?` Weiter geht’s ${dDiff(t,nd)===1?'morgen':nice(nd)} mit <b>${NAMES[p[nd].type]}</b>.`:''} Heute: gut schlafen und ca. ${curBW()?fk(Math.round(curBW()*1.8))+' g':'1,6–2 g pro kg Körpergewicht'} Eiweiß essen.`);
+ }else{
+  const pr=progress(ty,s),prs=prsIn(t,t);
+  if(pr.done){
+   add(75,'🏁',`${NAMES[ty]} erledigt`,`${nSets(s)} Sätze, ${fk(vol(s))} kg bewegt${dur(s)!=null?' in '+fdur(dur(s)):''}.${prs.length?` <b>${prs.length} Rekord${prs.length>1?'e':''}</b>: ${esc(listTxt(uniqNames(prs)))}. Stark!`:' Kein neuer Rekord heute, aber Konstanz bringt’s.'}`);
+  }else{
+   const tg=todayEx.map(e=>({e,sg:suggest(e,t)})).filter(o=>o.sg.txt&&setsOf(s,o.e.id).length<o.e.sets).sort((a,b)=>(b.sg.up?1:0)-(a.sg.up?1:0)).slice(0,3);
+   const goal=tg.map(o=>`<li><b>${esc(o.e.name)}</b>: ${esc(o.sg.txt.split('→ heute ')[1]||'')}${o.sg.up?' ⬆':''}</li>`).join('');
+   const head=pr.dn?`Noch <b>${pr.tot-pr.dn} von ${pr.tot}</b> Sätzen.`:`<b>${pr.tot} Sätze</b> für ${MUS[ty].join(', ')}, ${plan().timer||180} s Pause.`;
+   add(pr.dn?88:80,'🎯',`Heute: ${NAMES[ty]}`,head+(goal?` Deine Ziele:<ul class="cl">${goal}</ul>`:' Trag einfach ehrlich ein, was du schaffst. Ab dem nächsten Mal bekommst du hier Steigerungsziele.'),['heute',pr.dn?'Weiter trainieren':'Training starten']);
+  }
+ }
+
+ // Verpasste Trainings
+ const lt=lastTrained(t);
+ if(lt){
+  const gap=dDiff(lt,t),miss=missedIn(addD(t,-7),t),trail=missedIn(addD(lt,1),t);
+  if(gap>=3&&trail>=1&&!trained(s)&&ty!=='rest')add(86,'⏰',`${gap} Tage ohne Training`,`Kein Problem, der Plan rutscht automatisch nach. Heute einfach mit <b>${NAMES[ty]}</b> weitermachen${gap>=7?', nimm beim ersten Mal ca. 10 % weniger Gewicht':''}.`,['heute','Los']);
+  else if(miss>=2)add(50,'📅',`${miss} Trainings verpasst`,'In den letzten 7 Tagen. Wenn das öfter passiert: lieber kürzer trainieren als gar nicht, z. B. nur die ersten 4 Übungen.');
+  else if(nS>=6&&dDiff(f,t)>=14){let m14=0;for(let d=addD(t,-14);d<t;d=addD(d,1)){}if(!missedIn(addD(t,-14),t)&&nS>=6)add(30,'🔥','2 Wochen ohne Ausfall','Jede geplante Einheit durchgezogen. Genau diese Konstanz bringt am meisten.')}
+ }
+
+ // Stagnation
+ const st=allEx().filter(e=>stagnant(e.id)).sort((a,b)=>(todayEx.includes(b)?1:0)-(todayEx.includes(a)?1:0));
+ if(st.length){const e=st[0],W=lastTopKg(e.id,t),dl=W?roundInc(W*.9,e.inc):null;
+  add(todayEx.includes(e)?78:62,'🧱',`${esc(e.name)} stagniert`,`3 Trainings ohne neuen Bestwert. Vorschlag: nächstes Mal ${dl?`<b>${fk(dl)} kg</b> (statt ${fk(W)} kg)`:'ca. 10 % weniger'} und sauber bis ${e.max} Wdh., dann wieder steigern. Pausen voll ausnutzen und genug schlafen.${st.length>1?` Auch betroffen: ${esc(listTxt(st.slice(1,4).map(x=>x.name).concat(st.length>4?[(st.length-4)+' weitere']:[])))}.`:''}`)}
+
+ // Schlaf und Ruhepuls (nur wenn Garmin-Daten da sind)
+ const h=S.health[t]||S.health[addD(t,-1)];
+ if(h){
+  const tr=ty!=='rest'&&!trained(s);
+  const lowS=h.sleep&&h.sleep<420;let av=null;
+  if(h.rhr){const o=Object.entries(S.health).filter(([d,x])=>x&&x.rhr&&d<(h.date||t)&&d>=addD(t,-21)).map(([,x])=>x.rhr);if(o.length>=3)av=o.reduce((a,b)=>a+b,0)/o.length}
+  const hiR=av!=null&&h.rhr>=av+5,rt=hiR?`Ruhepuls ${h.rhr} statt sonst ${Math.round(av)}`:'';
+  if(lowS||hiR)add(tr?84:48,lowS?'😴':'❤️',lowS&&hiR?'Erholung heute mäßig':lowS?`Nur ${fsl(h.sleep)} Schlaf`:rt,
+   (lowS&&hiR?`Nur ${fsl(h.sleep)} Schlaf und ${rt}. `:hiR?'Erhöht, das kann auf Stress, wenig Schlaf oder einen Infekt hindeuten. ':'')+
+   (tr?'Heute Technik vor Rekord: Steigere nur, wenn sich der erste Satz gut anfühlt.':'Heute früher ins Bett, 7–9 Stunden sind ideal.')+(hiR?' Fühlst du dich krank: lieber Pause.':''));
+  else if(h.sleep>=480&&tr)add(32,'⚡',`${fsl(h.sleep)} geschlafen`,'Gute Voraussetzung für einen Rekordversuch heute.');
+ }
+
+ // Wochen-Update (letzte 7 Tage)
+ if(f&&dDiff(f,t)>=6){
+  const from=addD(t,-6);let n=0;for(let d=from;d<=t;d=addD(d,1))if(trained(S.sessions[d]))n++;
+  const prs=prsIn(from,t),v=muscleVol(from,t),main=new Set();allEx().forEach(e=>{const mu=musclesFor(e.name);mu&&mu.m.forEach(k=>main.add(k))});
+  const low=[...main].filter(k=>(v[k]||0)<10).sort((a,b)=>(v[a]||0)-(v[b]||0)),hi=[...main].filter(k=>(v[k]||0)>20);
+  const fx=x=>fk(Math.round(x*2)/2);
+  let x=`<b>${n} Training${n===1?'':'s'}</b>${prs.length?`, <b>${prs.length} Rekord${prs.length>1?'e':''}</b> (${esc(listTxt(uniqNames(prs).slice(0,3)))}${uniqNames(prs).length>3?' …':''})`:', keine neuen Rekorde'}.`;
+  if(low.length)x+=` Unter 10 Sätzen pro Woche: ${low.slice(0,3).map(k=>`${MNAME[k]} ${fx(v[k]||0)}`).join(' · ')}. Wenn dir das wichtig ist: dort 1 Satz pro Training mehr.`;
+  else x+=' Alle Hauptmuskeln liegen bei mindestens 10 Sätzen. 👍';
+  if(hi.length)x+=` Über 20 Sätze: ${hi.map(k=>MNAME[k]).join(', ')}, mehr bringt da kaum noch etwas.`;
+  add((pd(t).getDay()===1?66:36)+(prs.length?4:0),'📊','Deine letzten 7 Tage',x,['woche','Woche ansehen']);
+ }
+
+ // Gewicht und Zielgewicht
+ const ws=Object.values(S.weights).sort((a,b)=>a.date<b.date?-1:1),goal=goalKg();
+ if(!ws.length){if(nS)add(34,'⚖️','Wieg dich mal','Mit deinem Gewicht kann ich deinen Trend und deine Kraft im Vergleich zeigen. Am besten morgens nach dem Aufstehen.',['verlauf','Gewicht eintragen'])}
+ else{
+  const l=ws[ws.length-1],ago=dDiff(l.date,t),rec=ws.filter(w=>w.date>=addD(t,-28)),sp=rec.length>=3&&dDiff(rec[0].date,rec[rec.length-1].date)>=7?wSlope(rec):null;
+  const tr=sp==null?'':` Trend: <b>${sp>=0?'+':'−'}${fk(Math.abs(Math.round(sp*10)/10))} kg pro Woche</b>.`;
+  if(goal){const r=Math.round((goal-l.kg)*10)/10;
+   if(Math.abs(r)<.3)add(60,'🏆','Zielgewicht erreicht',`${fk(l.kg)} kg, Ziel ${fk(goal)} kg. Setz dir im Verlauf ein neues Ziel oder halte das Gewicht.`,['verlauf','Verlauf']);
+   else{const up=r>0;let x=`Noch <b>${fk(Math.abs(r))} kg</b> bis ${fk(goal)} kg.`+tr,p=40;
+    if(sp!=null){
+     if(up&&sp>=.05||!up&&sp<=-.05){const wk=Math.abs(r/sp),dt=addD(t,Math.round(wk*7));x+=` So erreichst du das Ziel in ca. <b>${Math.max(1,Math.round(wk))} Wochen</b> (${MON[pd(dt).getMonth()]} ${pd(dt).getFullYear()}).`;
+      if(up&&sp>.5){x+=' Etwas schnell: ca. 0,25–0,5 kg pro Woche baut mehr Muskeln und weniger Fett auf.';p=52}
+      if(!up&&sp<-l.kg*.01){x+=' Ziemlich schnell: mehr als 1 % pro Woche kostet oft Muskeln. Etwas mehr essen.';p=52}}
+     else{x+=up?' Du nimmst gerade nicht zu. Iss ca. 300 kcal mehr pro Tag, z. B. eine Portion Haferflocken mit Milch.':' Du nimmst gerade nicht ab. Iss ca. 300–500 kcal weniger pro Tag, Eiweiß hoch lassen.';p=58}}
+    else x+=' Wieg dich regelmäßig (ideal täglich morgens), dann zeige ich dir, wann du dein Ziel erreichst.';
+    add(p,up?'📈':'📉','Gewicht',x,['verlauf','Verlauf'])}}
+  else if(sp!=null)add(22,'⚖️','Gewicht',`Zuletzt ${fk(l.kg)} kg.${tr} Setz dir im Verlauf ein Zielgewicht, dann rechne ich dir aus, wann du es erreichst.`,['verlauf','Ziel setzen']);
+  if(ago>=7)add(38,'⚖️',`Letztes Wiegen vor ${ago} Tagen`,'Für einen sauberen Trend: am besten jeden Morgen nach dem Aufstehen wiegen.',['verlauf','Eintragen']);
+ }
+
+ // Schwächste Muskelgruppe (Kraft-Stufen)
+ if(profOk()){const r=Object.values(muscleStrength()).filter(x=>x.v!=null).sort((a,b)=>a.v-b.v);
+  if(r.length>=2){const w=r[0],ti=tierOf(w.v),nx=TIERS[TIERS.indexOf(ti)+1],o=w.ex.slice().sort((a,b)=>a.v-b.v)[0];
+   let x=`<b>${w.n}</b> liegt bei ${w.v} % ${tierTag(w.v)}.`;
+   if(nx&&o){const need=rmFor(o.e,nx[0]),W=lastTopKg(o.e.id,'9999');
+    if(need&&W){let reps=Math.ceil(30*(need/W-1)-1e-9),kg=W;if(reps>o.e.max){kg=roundInc(need/(1+o.e.max/30),o.e.inc,true);reps=o.e.max}
+     x+=` Für ${nx[1]} (${nx[0]} %) brauchst du bei ${esc(o.e.name)} etwa <b>${fk(kg)} kg × ${Math.max(1,reps)}</b>.`}}
+   x+=' Gib dieser Übung im Training volle Konzentration und steigere sie konsequent.';
+   add(42,'🎯','Schwächste Muskelgruppe',x);
+  }}
+
+ // Körpermaße
+ const md=Object.keys(S.measures||{}).sort();
+ if(!md.length){if(nS>=3)add(26,'📐','Miss deine Maße','Arm, Brust, Taille, Oberschenkel: einmal im Monat messen zeigt Fortschritt, den die Waage nicht sieht.',['mass','Maße eintragen'])}
+ else{const a=dDiff(md[md.length-1],t);if(a>=28)add(44,'📐',`Letzte Messung vor ${a} Tagen`,'Zeit für neue Maße. Gleiche Tageszeit, gleiche Stelle wie beim letzten Mal.',['mass','Maße eintragen'])}
+
+ return T.sort((a,b)=>b.p-a.p);
+}
+function vCoach(){
+ const T=coachTips();if(!T.length)return'';
+ const hr=new Date().getHours(),hi=hr<11?'Guten Morgen':hr<18?'Hallo':'Guten Abend',N=4,sh=coachAll?T:T.slice(0,N);
+ const bt=b=>!b?'':b[0]==='mass'?`<button class="btn" data-act="kmode" data-m="mass" data-top="1">${b[1]}</button>`:`<button class="btn" data-view="${b[0]}">${b[1]}</button>`;
+ return `<div class="card coach"><div class="chd"><span class="cav" aria-hidden="true">💬</span><div><b>Dein Coach</b><div class="meta">${hi}! ${T.length===1?'1 Hinweis':T.length+' Hinweise'} für heute</div></div></div>
+ <ul class="ctips">${sh.map(o=>`<li><span class="ci" aria-hidden="true">${o.ic}</span><div><b>${o.ti}</b><div class="cx">${o.x}</div>${bt(o.btn)}</div></li>`).join('')}</ul>
+ ${T.length>N?`<button class="btn cmore" data-act="coach">${coachAll?'Weniger anzeigen':'Alle '+T.length+' Hinweise'}</button>`:''}</div>`;
 }
 
 /* ---------- Woche ---------- */
@@ -952,7 +1095,8 @@ document.addEventListener('click',ev=>{
  else if(a==='toggle')toggleDay(b.dataset.d);
  else if(a==='hsel'){histEx=b.dataset.ex;render();const f=$('#exsel');f&&f.scrollIntoView({block:'start',behavior:'smooth'})}
  else if(a==='cal'){selDay=b.dataset.d;render()}
- else if(a==='kmode'){kMode=b.dataset.m;render()}
+ else if(a==='kmode'){kMode=b.dataset.m;render();if(b.dataset.top)scrollTo({top:0,behavior:'smooth'})}
+ else if(a==='coach'){coachAll=!coachAll;render()}
  else if(a==='msel'){mSel=mSel===b.dataset.k?null:b.dataset.k;render()}
  else if(a==='msave')saveMasse();
  else if(a==='mdel'){const d=b.dataset.d,k=b.dataset.k,m={...S.measures},e=m[d]&&{...m[d],v:{...m[d].v}};if(!e)return;delete e.v[k];if(Object.keys(e.v).length)m[d]=e;else delete m[d];S.measures=m;saveLocal();render()}
