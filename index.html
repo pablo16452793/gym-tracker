@@ -129,6 +129,9 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .sheet .fertig{display:block;width:100%;margin-top:10px}
 .stag{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;background:var(--torso);color:#fff;font-size:12px;font-weight:700;vertical-align:1px}
 .stg{margin:10px 0 0}
+.fig.sm{min-height:150px}.pdev{margin-top:10px}.pdev summary{font-size:14px;font-weight:700;cursor:pointer;min-height:36px;display:flex;align-items:center}
+.spr{display:grid;grid-template-columns:minmax(0,1fr) 90px 52px;gap:10px;align-items:center;width:100%;text-align:left;background:transparent;border:0;border-top:1px solid var(--line);padding:9px 0;color:var(--ink)}.spr .meta{display:block;font-size:13px}.spr.on b{color:var(--c)}
+.spk{width:90px;height:30px;color:var(--c)}.dl{font:800 italic 18px 'Barlow Condensed',sans-serif;text-align:right;color:var(--mute)}.dl.up{color:var(--rest)}.dl.dn{color:var(--torso)}
 .note{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:center;margin-top:10px;font-size:13px;font-weight:700;color:var(--mute)}.note input{min-height:40px;font-size:15px}
 .mv li{grid-template-columns:minmax(0,1fr) auto}.mv .kbar{position:relative;background:linear-gradient(90deg,var(--line) 0 var(--a),color-mix(in srgb,var(--rest) 30%,var(--line)) var(--a) var(--b),var(--line) var(--b))}
 .mv .kbar i{background:var(--c)}
@@ -415,7 +418,7 @@ function sheetHTML(){
  const s=S.sessions[t],o=s&&s.sets&&s.sets[e.id]||{},sg=suggest(e,t),pb=prevBest1rm(e.id,t),n=rowsOf(e,t,s),note=(S.notes||{})[e.id]||'';
  let h=`<div class="sheet-bg" data-act="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(e.name)}"><div class="grip"></div>
  <div class="sh"><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.</span></div><button class="x" data-act="close" aria-label="Schließen">×</button></div>${musRow(e)}${kvHTML(e)}
- <label class="note"><span>Notiz</span><input data-note="${esc(e.id)}" value="${esc(note)}" placeholder="z. B. Sitzhöhe 4, Griff eng" maxlength="300" enterkeyhint="done"></label>${stagHTML(e)}
+ <label class="note"><span>Notiz</span><input data-note="${esc(e.id)}" value="${esc(note)}" placeholder="z. B. Sitzhöhe 4, Griff eng" maxlength="300" enterkeyhint="done"></label>${stagHTML(e)}${(()=>{const p=e1Pts(e.id);return p.length?`<details class="pdev"${p.length>1?' open':''}><summary>Entwicklung${devTxt(p)?': '+devTxt(p):''}</summary><div class="fig sm" id="fp"><svg></svg></div></details>`:''})()}
  <div class="last">${sg.last?`Letztes Mal (${nice(sg.date)}): <b>${esc(sg.last)}</b>`:'Erstes Mal: such dir ein Gewicht, das du sauber schaffst.'}</div>${sg.txt?`<div class="sug">${esc(sg.txt)}</div>`:''}`;
  for(let i=0;i<n;i++){
   const d=o[i],k=t+'|'+e.id+'|'+i,dr=draft[k]||{},isPr=d&&pb>0&&e1rm(d)>pb+1e-9,canDel=!d&&i===n-1&&i>=e.sets&&!Object.keys(o).some(x=>o[x]&&+x>i);
@@ -568,8 +571,8 @@ function vVerlauf(){
  <div class="meta" style="margin-top:8px">${info||'Noch kein Eintrag. Am besten morgens nüchtern wiegen.'}</div>${ginfo?`<div class="meta" style="margin-top:4px;color:var(--ink)">${ginfo}</div>`:''}<div class="fig" id="fw"><svg></svg></div>
  <div class="row" style="margin-top:8px"><input id="goal" inputmode="decimal" placeholder="Zielgewicht in kg" value="${goal?esc(fk(goal)):''}" aria-label="Zielgewicht"><button class="btn" data-act="goal">${goal?'Ziel ändern':'Ziel setzen'}</button></div></div>
  <h2>Übung</h2><div class="card"><select id="exsel" aria-label="Übung wählen">${opts}</select>
- <div class="meta" style="margin-top:8px">${pb!==null?`Bestleistung: <b>${fk(pb)} kg</b> · `:''}schwerster Satz pro Training${ex&&best1rm(ex.id)?` · bestes 1RM: <b>${r1(best1rm(ex.id))} kg</b>`:''}</div>${ex?kvHTML(ex)+stagHTML(ex):''}<div class="fig" id="fe"><svg></svg></div>
- <ul class="hist">${rows.slice(0,12).map(d=>`<li><span>${nice(d)}</span><b>${esc(setsOf(S.sessions[d],histEx).map(x=>fk(x.kg)+' × '+x.reps).join(' · '))}</b></li>`).join('')||'<li class="meta">Noch keine Sätze für '+esc(ex?.name||'')+'.</li>'}</ul></div>${vErholung()}`;
+ <div class="meta" style="margin-top:8px">${pb!==null?`Bestleistung: <b>${fk(pb)} kg</b> · `:''}Kurve: bestes 1RM pro Training, <span style="color:var(--gold)">●</span> = Rekord${ex&&best1rm(ex.id)?` · bestes 1RM: <b>${r1(best1rm(ex.id))} kg</b>`:''}${ex&&devTxt(e1Pts(ex.id))?`<br>Entwicklung: <b style="color:var(--ink)">${devTxt(e1Pts(ex.id))}</b>`:''}</div>${ex?kvHTML(ex)+stagHTML(ex):''}<div class="fig" id="fe"><svg></svg></div>
+ <ul class="hist">${rows.slice(0,12).map(d=>`<li><span>${nice(d)}</span><b>${esc(setsOf(S.sessions[d],histEx).map(x=>fk(x.kg)+' × '+x.reps).join(' · '))}</b></li>`).join('')||'<li class="meta">Noch keine Sätze für '+esc(ex?.name||'')+'.</li>'}</ul></div>${vAlleUebungen()}${vErholung()}`;
 }
 /* ---------- Erholung & Leistung ----------
  Leistung eines Trainings = Ø über die Übungen: bestes 1RM an dem Tag ÷ bisheriges Bestes (100 % = Bestwert gehalten).
@@ -591,8 +594,17 @@ function vErholung(){
 }
 function drawHist(){
  chart($('#fw'),Object.values(S.weights).map(w=>({x:w.date,y:w.kg})),goalKg());
- chart($('#fe'),Object.keys(S.sessions).map(d=>{const a=setsOf(S.sessions[d],histEx);return a.length?{x:d,y:Math.max(...a.map(z=>z.kg))}:null}).filter(Boolean));
+ chart($('#fe'),e1Pts(histEx));
 }
+// Entwicklung einer Übung: bestes 1RM pro Training, pr = neuer Bestwert (ab dem 2. Training)
+function e1Pts(id){let best=0,i=0;return Object.keys(S.sessions).sort().map(d=>{const v=best1Of(S.sessions[d],id);if(!v)return null;const pr=i++>0&&v>best+1e-9;best=Math.max(best,v);return{x:d,y:Math.round(v*10)/10,pr}}).filter(Boolean)}
+function devTxt(pts){if(pts.length<2)return'';const a=pts[0].y,b=pts[pts.length-1].y,d=b-a,pc=a?Math.round(d/a*100):0;return `${d>=0?'+':''}${r1(d)} kg (${d>=0?'+':''}${pc} %) seit ${nice(pts[0].x)}`}
+function spark(pts){if(pts.length<2)return'<svg class="spk" viewBox="0 0 100 30"></svg>';const ys=pts.map(p=>p.y),y0=Math.min(...ys),y1=Math.max(...ys),Y=v=>27-(y1>y0?(v-y0)/(y1-y0):.5)*24,X=i=>i/(pts.length-1)*100;
+ return `<svg class="spk" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts.map((p,i)=>X(i).toFixed(1)+','+Y(p.y).toFixed(1)).join(' ')}" fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>`}
+function vAlleUebungen(){
+ const rows=allEx().map(e=>({e,p:e1Pts(e.id)})).filter(r=>r.p.length);if(!rows.length)return'';
+ return `<h2>Alle Übungen</h2><div class="card"><p class="meta" style="margin:0 0 4px">Bestes 1RM pro Training. Tipp auf eine Übung für die große Grafik.</p>${rows.map(({e,p})=>{const d=p.length>1?p[p.length-1].y-p[0].y:0;
+  return `<button class="spr${e.id===histEx?' on':''}" data-act="hsel" data-ex="${esc(e.id)}"><span><b>${esc(e.name)}</b><span class="meta">${r1(p[p.length-1].y)} kg · ${p.length} Training${p.length>1?'s':''}</span></span>${spark(p)}<span class="dl ${d>0?'up':d<0?'dn':''}">${p.length>1?(d>0?'+':'')+r1(d):'–'}</span></button>`}).join('')}</div>`}
 const goalKg=()=>{const g=S.profile&&+S.profile.goal;return g>0?g:null};
 function chart(fig,pts,goal){
  if(!fig)return;const s=fig.querySelector('svg');pts.sort((a,b)=>a.x<b.x?-1:1);const col=COL.limbs;
@@ -604,10 +616,10 @@ function chart(fig,pts,goal){
   let g='';for(let i=0;i<=3;i++){const v=y0+(y1-y0)*i/3;g+=`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${fk(Math.round(v*10)/10)}</text>`}
   const line=pts.map((p,i)=>(i?'L':'M')+X(xs[i]).toFixed(1)+' '+Y(p.y).toFixed(1)).join('');
   const area=line+`L${X(xs[xs.length-1]).toFixed(1)} ${H-B}L${X(xs[0]).toFixed(1)} ${H-B}Z`;
-  const dots=W<520?'':pts.map((p,i)=>`<circle cx="${X(xs[i])}" cy="${Y(p.y)}" r="3.5" fill="${col}"/>`).join('');
+  const dots=pts.map((p,i)=>p.pr?`<circle cx="${X(xs[i])}" cy="${Y(p.y)}" r="5" fill="#f2b705" stroke="#111" stroke-width="1"/>`:W<520?'':`<circle cx="${X(xs[i])}" cy="${Y(p.y)}" r="3.5" fill="${col}"/>`).join('');
   const lx=X(xs[xs.length-1]),ly=Y(ys[ys.length-1]),GC='#1f9d55';
   const gl=goal?`<line x1="${L}" x2="${W-R}" y1="${Y(goal)}" y2="${Y(goal)}" stroke="${GC}" stroke-width="2" stroke-dasharray="6 5"/><text x="${W-R}" y="${Y(goal)+(Y(goal)<T+16?16:-6)}" text-anchor="end" font-size="12" font-weight="700" fill="${GC}">Ziel ${fk(goal)} kg</text>`:'';
-  s.innerHTML=`<defs><linearGradient id="ga${fig.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`+g+gl+`<path d="${area}" fill="url(#ga${fig.id})"/><path d="${line}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`+dots+`<circle cx="${lx}" cy="${ly}" r="6" fill="${col}" stroke="#fff" stroke-width="2"/>`+
+  s.innerHTML=`<defs><linearGradient id="ga${fig.id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".3"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`+g+gl+`<path d="${area}" fill="url(#ga${fig.id})"/><path d="${line}" fill="none" stroke="${col}" stroke-width="3" stroke-linejoin="round"/>`+dots+`<circle cx="${lx}" cy="${ly}" r="6" fill="${pts[pts.length-1].pr?'#f2b705':col}" stroke="#fff" stroke-width="2"/>`+
   `<text x="${L}" y="${H-6}" font-size="12" fill="currentColor" opacity=".6">${nice(pts[0].x)}</text><text x="${W-R}" y="${H-6}" text-anchor="end" font-size="12" fill="currentColor" opacity=".6">${nice(pts[pts.length-1].x)}</text>`};
  const ro=new ResizeObserver(draw);ro.observe(s);obs.push(ro);
 }
@@ -755,7 +767,7 @@ function render(){
  if(view!=='heute')openEx=null;
  const sh=$('#sheet'),old=sh.querySelector('.sheet'),top=old?old.scrollTop:0;
  sh.innerHTML=view==='heute'?sheetHTML():'';
- const nw=sh.querySelector('.sheet');if(nw&&old)nw.scrollTop=top;
+ const nw=sh.querySelector('.sheet');if(nw&&old)nw.scrollTop=top;if(nw&&openEx)chart($('#fp'),e1Pts(openEx));
  document.body.classList.toggle('lock',!!nw);
 }
 function refresh(){if(mode==='load')return;const a=document.activeElement;if(a&&(a.tagName==='INPUT'||a.tagName==='SELECT'))pending=true;else render()}
@@ -780,6 +792,7 @@ document.addEventListener('click',ev=>{
  else if(a==='type'){const cur=S.sessions[t]?structuredClone(S.sessions[t]):{date:t,sets:{}};cur.type=b.dataset.t;delete cur.manual;S.sessions[t]=cur;render();save('sessions',t,cur)}
  else if(a==='rest'||a==='unrest')toggleDay(t);
  else if(a==='toggle')toggleDay(b.dataset.d);
+ else if(a==='hsel'){histEx=b.dataset.ex;render();const f=$('#exsel');f&&f.scrollIntoView({block:'start',behavior:'smooth'})}
  else if(a==='cal'){selDay=b.dataset.d;render()}
  else if(a==='mon'){monOff=+b.dataset.d?monOff+(+b.dataset.d):0;selDay=null;render()}
  else if(a==='wk'){weekOff=+b.dataset.d?weekOff+(+b.dataset.d):0;render()}
