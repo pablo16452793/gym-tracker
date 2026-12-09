@@ -26,6 +26,16 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .btn{min-height:46px;padding:0 18px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700}
 .btn.go{background:var(--c);border-color:var(--c);color:#fff}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.kbody{display:block;width:100%;max-width:420px;margin:6px auto 0;aspect-ratio:180/194}
+.kbody text{font:600 9px Barlow,sans-serif;fill:var(--mute)}
+.kbody .bb,.kbody .km{fill:color-mix(in srgb,var(--ink) 17%,var(--card))}
+.kbody .km{cursor:pointer;stroke:var(--card);stroke-width:.4}.kbody .ksel{stroke:var(--ink);stroke-width:1.3}
+.kleg{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute);margin-top:8px}
+.kgr{flex:1}.kgr>i{display:block;height:10px;border-radius:99px;background:linear-gradient(90deg,hsl(0 72% 46%),hsl(60 72% 46%),hsl(120 72% 46%))}
+.kng{display:flex;align-items:center;gap:5px;margin-left:6px}.kng i{width:12px;height:12px;border-radius:50%;background:color-mix(in srgb,var(--ink) 17%,var(--card))}
+.ksc{display:flex;justify-content:space-between;margin-top:3px;font-size:11px}.kng{align-self:flex-start}
+.kdet{margin-top:10px;padding:12px;border-radius:14px;background:var(--bg)}.kdet>b{font-size:17px}.kdet .klist{margin-top:6px}
+.kall summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}.kall li{cursor:pointer}
 </style></head><body>
 
 <style>
@@ -220,7 +230,7 @@ rest:[],timer:180};
 {let d='2026-12-08';for(let i=0;i<400;i++){DEF.rest.push(d);d=addD(d,3)}}
 
 let openEx=null;const extra={};
-let S={sessions:{},weights:{},plan:null,health:{},profile:{},notes:{}},db=null,mode='load',view='start',weekOff=0,monOff=0,selDay=null,pending=false,histEx='t1',obs=[],pDraft=null,msg='';
+let S={sessions:{},weights:{},plan:null,health:{},profile:{},notes:{}},db=null,mode='load',view='start',weekOff=0,monOff=0,selDay=null,pending=false,histEx='t1',obs=[],pDraft=null,msg='',selMus=null;
 const draft={};
 const plan=()=>S.plan||DEF;
 const today=()=>ds(new Date());
@@ -304,7 +314,7 @@ function vStart(){
  <div class="stats"><div class="stat"><b>${n}</b><span>Trainings</span></div><div class="stat"><b>${nt} / ${nl}</b><span>Torso / Limbs</span></div><div class="stat"><b>${nd?fdurS(Math.round(mins/nd)):'–'}</b><span>Ø Dauer</span></div></div>
  <div class="card"><div class="cal">${cells}</div>
  <div class="leg"><span><i style="background:var(--torso)"></i>Torso trainiert</span><span><i style="background:var(--limbs)"></i>Limbs trainiert</span><span><i style="border:1.5px dashed var(--mute)"></i>geplant</span><span>Zahl unten = Dauer</span></div></div>
- ${dayDetail(selDay,project(selDay,selDay)[selDay])}`;
+ ${dayDetail(selDay,project(selDay,selDay)[selDay])}${vKraftKarte()}`;
 }
 function dayDetail(d,r){
  const s=S.sessions[d],t=today();
@@ -518,6 +528,42 @@ function musRow(e){
  const mu=musclesFor(e.name);if(!mu)return'';
  const nm=a=>a.map(x=>MNAME[x]).join(', ');
  return `<div class="mus">${bodySVG(mu)}<div><div><span class="dot m2"></span><b>${nm(mu.m)}</b></div>${mu.s.length?`<div class="meta"><span class="dot m1"></span>mit ${nm(mu.s)}</div>`:''}</div></div>`;
+}
+
+/* ---------- Kraft-Körperkarte (Start) ----------
+ Pro Muskelgruppe: Mittelwert von „Stärker als X %“ aller Übungen mit diesem Hauptmuskel. */
+const KG=[['chest','Brust',['chest']],['shF','Schulter vorne/seitlich',['deltF','deltS']],['deltR','hintere Schulter',['deltR']],
+ ['traps','Trapez',['traps']],['lats','Latissimus',['lats']],['mid','oberer Rücken',['mid']],['low','unterer Rücken',['low']],
+ ['biceps','Bizeps',['biceps']],['triceps','Trizeps',['triceps']],['fore','Unterarme',['fore']],['abs','Bauch',['abs']],['obl','seitlicher Bauch',['obl']],
+ ['glute','Po',['glute']],['quad','Oberschenkel vorne',['quad']],['ham','Oberschenkel hinten',['ham']],['calf','Waden',['calf']]];
+const KSHAPE={deltF:'shF',calfF:'calf'};
+const kCol=v=>v==null?'':`hsl(${Math.round(v*1.2)} 72% 46%)`;
+function muscleStrength(){
+ const r={};for(const[g,n,ms]of KG)r[g]={g,n,ex:[],v:null};
+ for(const e of allEx()){const mu=musclesFor(e.name),v=mu&&strengthPct(e);if(v==null)continue;
+  for(const[g,,ms]of KG)if(mu.m.some(x=>ms.includes(x))&&!r[g].ex.some(x=>x.e.id===e.id))r[g].ex.push({e,v})}
+ for(const g in r){const a=r[g].ex;if(a.length)r[g].v=Math.round(a.reduce((s,x)=>s+x.v,0)/a.length)}
+ return r;
+}
+function kBodySVG(r){
+ const side=v=>{let h='';for(const k in BODY[v])h+=`<g class="bb">${BODY[v][k]}</g>`;
+  for(const k in MSH[v]){const g=KSHAPE[k]||k,x=r[g],c=x&&x.v!=null?` style="fill:${kCol(x.v)}"`:'';h+=`<g class="km${g===selMus?' ksel':''}" data-act="mus" data-m="${g}"${c}>${MSH[v][k]}</g>`}return h};
+ const fig=(v,dx)=>`<g transform="translate(${dx} 0)"><g>${side(v)}</g><g transform="translate(100 0) scale(-1 1)">${side(v)}</g></g>`;
+ return `<svg class="kbody" viewBox="10 -10 180 194" role="img" aria-label="Körper vorne und hinten, Muskeln nach Stärke eingefärbt"><text x="55" y="-2" text-anchor="middle">vorne</text><text x="145" y="-2" text-anchor="middle">hinten</text>${fig('f',0)}${fig('b',90)}</svg>`;
+}
+function vKraftKarte(){
+ const r=muscleStrength(),has=Object.values(r).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
+ let info;
+ if(!profOk())info=`<p class="meta" style="margin:8px 0 0">Trag im Plan-Tab Größe, Gewicht und Geschlecht ein, dann färben sich die Muskeln nach deiner Stärke im Vergleich zu anderen.</p><p style="margin:10px 0 0"><button class="btn" data-view="plan">Körperdaten eintragen</button></p>`;
+ else if(!has.length)info='<p class="meta" style="margin:8px 0 0">Sobald du Sätze eingetragen hast, färben sich hier die Muskeln.</p>';
+ else{
+  const x=selMus&&r[selMus];
+  const det=x?`<div class="kdet"><b>${x.n}</b>${x.v!=null?`<div class="kv">Stärker als <b style="color:${kCol(x.v)}">${x.v} %</b> <span class="meta">${whoTxt()}</span></div><ul class="klist">${x.ex.map(o=>`<li><span>${esc(o.e.name)}</span><b>${o.v} %</b><span class="kbar"><i style="width:${o.v}%;background:${kCol(o.v)}"></i></span></li>`).join('')}</ul>`:'<div class="meta">Noch keine Daten: keine Übung in deinem Plan trainiert diesen Muskel als Hauptmuskel.</div>'}</div>`
+   :`<p class="meta" style="margin:8px 0 0">Tippe auf einen Muskel für Prozent und Übungen. Stärkster: <b style="color:var(--ink)">${has[0].n} ${has[0].v} %</b>${has.length>1?` · Schwächster: <b style="color:var(--ink)">${has[has.length-1].n} ${has[has.length-1].v} %</b>`:''}</p>`;
+  info=det+`<details class="kall"${selMus?" open":""}><summary>Alle Muskeln</summary><ul class="klist">${has.map(o=>`<li data-act="mus" data-m="${o.g}"><span>${o.n}</span><b>${o.v} %</b><span class="kbar"><i style="width:${o.v}%;background:${kCol(o.v)}"></i></span></li>`).join('')}</ul></details>`;
+ }
+ return `<h2>Deine Kraft</h2><div class="card"><div class="meta">Stärker als … ${whoTxt()}</div>${kBodySVG(r)}
+ <div class="kleg"><div class="kgr"><i></i><div class="ksc"><span>0 % schwach</span><span>50 %</span><span>stark 100 %</span></div></div><span class="kng"><i></i>keine Daten</span></div>${info}</div>`;
 }
 
 /* ---------- Woche ---------- */
@@ -794,6 +840,7 @@ document.addEventListener('click',ev=>{
  else if(a==='toggle')toggleDay(b.dataset.d);
  else if(a==='hsel'){histEx=b.dataset.ex;render();const f=$('#exsel');f&&f.scrollIntoView({block:'start',behavior:'smooth'})}
  else if(a==='cal'){selDay=b.dataset.d;render()}
+ else if(a==='mus'){selMus=selMus===b.dataset.m?null:b.dataset.m;render()}
  else if(a==='mon'){monOff=+b.dataset.d?monOff+(+b.dataset.d):0;selDay=null;render()}
  else if(a==='wk'){weekOff=+b.dataset.d?weekOff+(+b.dataset.d):0;render()}
  else if(a==='bw'){const kg=num($('#bw').value);if(kg==null||kg<20||kg>400)return;const o={date:t,kg};S.weights[t]=o;render();save('weights',t,o);toast('Gewicht gespeichert')}
