@@ -991,19 +991,37 @@ function gdate(v){v=String(v);let m=v.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);if(m)
  m=v.match(/(\d{1,2})\.(\d{1,2})\.(\d{4})/);if(m)return m[3]+'-'+pad(+m[2])+'-'+pad(+m[1]);return null}
 // Datum/Uhrzeit aus einem Wert entfernen, damit z. B. „58 Anzahl/Min. · 09.12.2026, 07:00“ nur 58 liefert
 const noDT=v=>String(v).replace(/\d{4}-\d{1,2}-\d{1,2}(T[\d:.]+Z?)?/g,' ').replace(/\d{1,2}\.\s?\d{1,2}\.\s?\d{2,4}/g,' ').replace(/\d{1,2}\.\s?[a-zä]{3,}\.?\s?\d{4}/gi,' ').replace(/\d{1,2}:\d{2}(:\d{2})?(\s?(uhr|am|pm))?/gi,' ');
+// Zeitpunkt eines Health-Samples lesen: ISO, „09.12.2026, 01:23“, „9. Dez. 2026 um 01:23“, „Gestern um 23:10“
+const MONS={jan:1,feb:2,mär:3,mar:3,apr:4,mai:5,may:5,jun:6,jul:7,aug:8,sep:9,okt:10,oct:10,nov:11,dez:12,dec:12};
+function gtime(v,ref){v=String(v).toLowerCase();let y,mo,da,m;
+ const t=v.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm)?/);if(!t)return null;let h=+t[1];if(t[4]==='pm'&&h<12)h+=12;if(t[4]==='am'&&h===12)h=0;
+ if((m=v.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))){y=+m[1];mo=+m[2];da=+m[3]}
+ else if((m=v.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/))){da=+m[1];mo=+m[2];y=+m[3];if(y<100)y+=2000}
+ else if((m=v.match(/(\d{1,2})\.?\s*([a-zä]{3})[a-zä]*\.?\s*(\d{4})/))&&MONS[m[2]]){da=+m[1];mo=MONS[m[2]];y=+m[3]}
+ else if((m=v.match(/([a-zä]{3})[a-zä]*\.?\s*(\d{1,2}),?\s*(\d{4})/))&&MONS[m[1]]){mo=MONS[m[1]];da=+m[2];y=+m[3]}
+ else{const b=/gestern|yesterday/.test(v)?addD(ref,-1):/heute|today/.test(v)?ref:null;if(!b)return null;[y,mo,da]=b.split('-').map(Number)}
+ return new Date(y,mo-1,da,h,+t[2],+(t[3]||0)).getTime()}
+// Schlaf = Vereinigung aller Zeitspannen: Überlappungen (Phasen + „Schlafend“, doppelte Einträge) zählen nur einmal
+function sleepUnion(st,en,ref){if(!st.length||st.length!==en.length)return null;const iv=[];
+ for(let i=0;i<st.length;i++){const a=gtime(st[i],ref),b=gtime(en[i],ref);if(a==null||b==null)return null;if(b>a&&b-a<16*3600e3)iv.push([a,b])}
+ if(!iv.length)return null;iv.sort((x,y)=>x[0]-y[0]);let tot=0,[ca,cb]=iv[0];
+ for(const [a,b] of iv.slice(1)){if(a<=cb)cb=Math.max(cb,b);else{tot+=cb-ca;ca=a;cb=b}}tot+=cb-ca;return Math.round(tot/60000)}
 function importHealth(tx){
  tx=String(tx||'');if(!/schlaf|ruhepuls|schritte/i.test(tx)){toast('Keine Garmin-Daten gefunden');return false}
- let d=today();const o={};
- for(const ln of tx.split(/\r?\n|;/)){const m=ln.match(/^[^a-zäöüß]*([a-zäöüß ]+?)\s*[:=]\s*(.*)$/i);if(!m)continue;const k=m[1].toLowerCase(),v=m[2],vn=noDT(v);
-  if(k.startsWith('datum'))d=gdate(v)||d;
-  else if(k.startsWith('schlaf')){const x=gdur(v);if(x>0&&x<1440)o.sleep=x}
-  else if(k.includes('puls')){const x=gnum(vn);if(x>20&&x<200)o.rhr=Math.round(x)}
-  else if(k.startsWith('schritt')){const x=gnum(vn);if(x>0)o.steps=Math.round(x)}}
+ let d=today(),key=null;const o={},L={};
+ for(const ln of tx.split(/\r?\n|;/)){const m=ln.match(/^[^a-zäöüß]*(datum|schlafstart|schlafende|schlaf|ruhepuls|puls|schritte)\s*[:=]\s*(.*)$/i);
+  if(m){key=m[1].toLowerCase().replace(/^puls$/,'ruhepuls');L[key]=m[2].trim()?[m[2].trim()]:[]}else if(key&&ln.trim())L[key].push(ln.trim())}
+ const one=k=>(L[k]||[]).join(' ');
+ if(L.datum)d=gdate(one('datum'))||d;
+ if(L.schlafstart&&L.schlafende){const x=sleepUnion(L.schlafstart,L.schlafende,d);if(x>0)o.sleep=x;else{toast('Schlafzeiten nicht lesbar – Screenshot an Claude');}}
+ else if(L.schlaf){const x=gdur(one('schlaf'));if(x>0&&x<1440)o.sleep=x}
+ if(L.ruhepuls){const x=gnum(noDT(L.ruhepuls[0]||''));if(x>20&&x<200)o.rhr=Math.round(x)}
+ if(L.schritte){const x=gnum(noDT(one('schritte')));if(x>0)o.steps=Math.round(x)}
  if(!Object.keys(o).length){toast('Werte leer – Kurzbefehl prüfen');return false}
  const cur={...(S.health[d]||{}),date:d};
  if(o.sleep)cur.sleep=o.sleep;if(o.rhr)cur.rhr=o.rhr;if(o.steps)cur.steps=Math.max(o.steps,cur.steps||0);cur.at=Date.now();
  S.health[d]=cur;saveLocal();try{localStorage.removeItem('gym-hwait')}catch(e){}
- toast('Garmin-Daten übernommen');render();return true}
+ toast(o.sleep>14*60?'Übernommen – Schlaf über 14 h, Kurzbefehl prüfen':'Garmin-Daten übernommen');render();return true}
 const fsl=m=>m==null?'–':Math.floor(m/60)+':'+pad(m%60)+' h';
 const fst=n=>n==null?'–':String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 function healthLine(d){const h=S.health[d];if(!h)return '';const a=[];
@@ -1038,12 +1056,12 @@ function vIOS(){
  <li><b>Garmin Connect</b> öffnen → unten rechts <b>Mehr</b> (•••) → <b>Einstellungen</b> (Zahnrad, weiter unten) → <b>Verbundene Apps</b> → <b>Apple Health</b> → alles erlauben (Schlaf, Schritte, Herzfrequenz).<br><span class="meta">Nicht gefunden? In „Mehr“ oben rechts auf die Lupe tippen und <b>Apple Health</b> suchen. Oder in der iPhone-App <b>Health</b>: oben rechts aufs Profilbild → <b>Apps</b> → <b>Connect</b> → alles einschalten.</span></li>
  <li>Kurzbefehle-App → <b>+</b>. Ins Suchfeld <b>Health</b> tippen (nicht den Namen) und die Aktion nehmen, die mit <b>… suchen</b> endet (z.&nbsp;B. „Health-Proben suchen“; der genaue Name kann je nach iOS leicht abweichen, unten „Gesundheitsproben suchen“ genannt).</li>
  <li>Bei <b>Gesundheitsproben suchen</b>: Typ <b>Schlafanalyse</b>. Filter: <b>Startdatum</b> liegt in den letzten <b>1 Tage</b>. Weitere Filter: <b>Wert</b> ist nicht <b>Im Bett</b>, und <b>Wert</b> ist nicht <b>Wach</b>.</li>
- <li><b>Details der Gesundheitsprobe abrufen</b> → <b>Dauer</b>. Dann <b>Statistik berechnen</b> → <b>Summe</b>.</li>
+ <li><b>Details von Health-Messungen abrufen</b> → <b>Startdatum</b>. Noch einmal <b>Details … abrufen</b> → <b>Enddatum</b>; bei diesem zweiten auf das blaue Eingabefeld tippen und wieder die Schlaf-<b>Health-Messungen</b> von oben wählen. (Keine Summe bilden: Garmin schreibt Schlafphasen und Gesamtschlaf doppelt, die App rechnet Überlappungen selbst heraus.)</li>
  <li>Noch einmal <b>Gesundheitsproben suchen</b>: Typ <b>Ruheherzfrequenz</b>, sortiert nach Startdatum, <b>Neueste zuerst</b>, Limit <b>1</b>.</li>
  <li>Noch einmal <b>Gesundheitsproben suchen</b>: Typ <b>Schritte</b>, Startdatum ist <b>heute</b>. Dann <b>Statistik berechnen</b> → <b>Summe</b>.</li>
  <li><b>Datum formatieren</b> (Aktuelles Datum) → Datumsformat <b>Eigenes</b> → <span class="cp">yyyy-MM-dd</span>.</li>
- <li>Aktion <b>Text</b> mit genau diesen 4 Zeilen. Die Werte rechts sind Variablen: Stelle antippen → <b>Variable auswählen</b> → das passende Ergebnis von oben antippen.<br>
- <span class="cp">datum: [Formatiertes Datum]<br>schlaf: [Statistik Schlaf]<br>ruhepuls: [Gesundheitsproben Ruhepuls]<br>schritte: [Statistik Schritte]</span></li>
+ <li>Aktion <b>Text</b> mit genau diesen 5 Zeilen. Die Werte rechts sind Variablen: Stelle antippen → <b>Variable auswählen</b> → das passende Ergebnis von oben antippen.<br>
+ <span class="cp">datum: [Formatiertes Datum]<br>schlafstart: [Startdatum]<br>schlafende: [Enddatum]<br>ruhepuls: [Gesundheitsproben Ruhepuls]<br>schritte: [Statistik Schritte]</span></li>
  <li><b>In Zwischenablage kopieren</b> (Text). Optional danach <b>URLs öffnen</b> mit <span class="cp">${APPURL}</span>.</li>
  <li>Zum Schluss oben auf den Titel tippen → <b>Umbenennen</b> → <b>${esc(CFG.gname)}</b>.</li>
  <li>Schalter oben einschalten. Auf der Startseite: <b>Garmin-Daten holen</b> → zurück in die App → <b>Einfügen</b>. Schritte des Tages: abends nochmal holen, die App behält den höchsten Wert.</li></ol>
