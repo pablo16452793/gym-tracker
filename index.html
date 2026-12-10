@@ -422,7 +422,8 @@ function vHeute(){
 }
 /* ---------- Kraft-Vergleich ----------
  Median-Verhältnis 1RM/Körpergewicht (Männer, ~75 kg, 20–39 J., trainierende Leute), an öffentlichen Strength-Standards orientiert.
- Wert pro Seite/Hantel bei einarmigen Übungen. lo = untere Kategorie (für Frauen-Faktor). */
+ Wert pro Seite/Hantel bei einarmigen Übungen.
+ Preacher Curls: einarmig mit Kurzhantel, Gewicht pro Arm (Elias, 10.12.2026). lo = untere Kategorie (für Frauen-Faktor). */
 const STD=[
  [['latzug','lat pull','pulldown'],.95,'up'],[['überzug','überzüg','pullover'],.6,'up'],[['brustpresse','chest press','bankdr','bench'],1.0,'up'],
  [['enges rudern','seated row','kabelrudern'],.95,'up'],[['breites rudern','rudern','row'],.85,'up'],
@@ -430,7 +431,7 @@ const STD=[
  [['hintere schulter','reverse','rear'],.17,'up'],[['schulterdr','shoulder press'],.7,'up'],
  [['crunch','bauch'],.9,'core'],[['beinstrecker','leg ext'],1.0,'low'],[['beinbeuger','leg curl'],.75,'low'],
  [['wade','calf'],1.3,'low'],[['beinpresse','leg press'],2.5,'low'],[['kniebeuge','squat'],1.4,'low'],
- [['preacher','scott'],.45,'up'],[['hammer'],.4,'up'],[['curl'],.45,'up'],
+ [['preacher','scott'],.21,'up'],[['hammer'],.4,'up'],[['curl'],.45,'up'],
  [['pushdown','trizepsdr'],.55,'up'],[['trizeps','tricep','skull','french'],.55,'up']];
 const stdFor=name=>{const n=String(name).toLowerCase();for(const [k,m,c] of STD)if(k.some(x=>n.includes(x)))return{m,c};return null};
 const e1rm=x=>x&&x.kg>0&&x.reps>0?x.kg*(x.reps<=1?1:1+Math.min(x.reps,20)/30):0;
