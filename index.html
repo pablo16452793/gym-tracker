@@ -1020,15 +1020,16 @@ function importHealth(tx){
  const one=k=>(L[k]||[]).join(' ');
  if(L.datum)d=gdate(one('datum'))||d;
  if(L.schlafstart&&!L.schlafende&&L.schlafstart.length%2===0){const h=L.schlafstart.length/2;L.schlafende=L.schlafstart.splice(h)} // Label „schlafende:“ fehlt: erste Hälfte Start, zweite Ende
- if(L.schlafstart&&L.schlafende){const x=sleepUnion(L.schlafstart,L.schlafende,d);if(x>0)o.sleep=x;else if(x===0)toast('Kein Schlaf aus der letzten Nacht gefunden');else{toast('Schlafzeiten nicht lesbar – Screenshot an Claude');}}
+ let sErr='';if(L.schlafstart||L.schlafende){const x=L.schlafstart&&L.schlafende?sleepUnion(L.schlafstart,L.schlafende,d):null;if(x>0)o.sleep=x;else sErr=x===0?'kein Schlaf in der letzten Nacht':'Schlafzeiten nicht lesbar ('+(L.schlafstart||[]).length+'/'+(L.schlafende||[]).length+')'}
  else if(L.schlaf){const x=gdur(one('schlaf'));if(x>0&&x<1440)o.sleep=x}
  if(L.ruhepuls){const x=gnum(noDT(L.ruhepuls[0]||''));if(x>20&&x<200)o.rhr=Math.round(x)}
  if(L.schritte){const x=gnum(noDT(one('schritte')));if(x>0)o.steps=Math.round(x)}
- if(!Object.keys(o).length){toast('Werte leer – Kurzbefehl prüfen');return false}
+ if(!Object.keys(o).length){toast(sErr?'Nicht übernommen: '+sErr:'Werte leer – Kurzbefehl prüfen');return false}
  const cur={...(S.health[d]||{}),date:d};
- if(o.sleep)cur.sleep=o.sleep;if(o.rhr)cur.rhr=o.rhr;if(o.steps)cur.steps=Math.max(o.steps,cur.steps||0);cur.at=Date.now();
+ if(o.sleep)cur.sleep=o.sleep;else if(sErr)delete cur.sleep; // alter (evtl. falscher) Wert vom selben Tag soll nicht stehen bleiben
+ if(o.rhr)cur.rhr=o.rhr;if(o.steps)cur.steps=Math.max(o.steps,cur.steps||0);cur.at=Date.now();
  S.health[d]=cur;saveLocal();try{localStorage.removeItem('gym-hwait')}catch(e){}
- toast(o.sleep>14*60?'Übernommen – Schlaf über 14 h, Kurzbefehl prüfen':'Garmin-Daten übernommen');render();return true}
+ toast(sErr?'Übernommen, aber '+sErr:o.sleep?'Übernommen: Schlaf '+fsl(o.sleep)+(o.sleep>14*60?' – Kurzbefehl prüfen':''):'Garmin-Daten übernommen');render();return true}
 const fsl=m=>m==null?'–':Math.floor(m/60)+':'+pad(m%60)+' h';
 const fst=n=>n==null?'–':String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
 function healthLine(d){const h=S.health[d];if(!h)return '';const a=[];
@@ -1158,7 +1159,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 mode='local';loadLocal();
 if(!Object.keys(S.sessions).length&&!S.plan){S.sessions={'2026-12-07':{date:'2026-12-07',type:'limbs',sets:{},manual:true}};saveLocal()}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+// Updates: Home-Bildschirm-App bleibt im Hintergrund offen und lädt sonst nie neu. Beim Zurückkehren nach Update suchen,
+// neue Version (neuer Service Worker) → Seite einmal neu laden. Daten liegen in localStorage, gehen dabei nicht verloren.
+if('serviceWorker' in navigator){const hadSW=!!navigator.serviceWorker.controller;let rl=false;
+ addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})});
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!rl){rl=true;location.reload()}})}
 render();
 }
 </script>
