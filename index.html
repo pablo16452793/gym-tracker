@@ -14,7 +14,7 @@
    PICTURE: die Scheibe des Tages, groß, ihr Rand füllt sich mit jedem Satz
    COLOUR+TYPE: Scheibenfarbe als Fläche, Eisenschwarz, Kreideweiß; Barlow Condensed 800 kursiv
    LAYOUT: Scheiben-Hero, Kennzahlen-Streifen, Satzkarten, Timer-Leiste unten */
-:root{color-scheme:light dark;--bg:light-dark(#f1f0ec,#0f1012);--card:light-dark(#fff,#1b1c1f);--ink:light-dark(#111,#f1f0ec);--mute:light-dark(#5f5e59,#a3a19b);--line:light-dark(#dddbd3,#2d2f33);--torso:#e3203a;--limbs:#1f5fd6;--rest:#17924f;--gold:#f2b705;--c:var(--torso)}
+:root{color-scheme:light dark;--bg:light-dark(#f1f0ec,#0f1012);--card:light-dark(#fff,#1b1c1f);--ink:light-dark(#111,#f1f0ec);--mute:light-dark(#5f5e59,#a3a19b);--line:light-dark(#dddbd3,#2d2f33);--torso:#e3203a;--limbs:#1f5fd6;--rest:#17924f;--upper:#e8730c;--gold:#f2b705;--c:var(--torso)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;overscroll-behavior-y:none;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
@@ -93,6 +93,7 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .cday.out{visibility:hidden}
 .cday.torso.done{background:var(--torso);border-color:var(--torso);color:#fff}
 .cday.limbs.done{background:var(--limbs);border-color:var(--limbs);color:#fff}
+.cday.upper.done{background:var(--upper);border-color:var(--upper);color:#fff}
 .cday.plan{border-style:dashed}.cday.plan.torso{border-color:var(--torso);color:var(--torso)}.cday.plan.limbs{border-color:var(--limbs);color:var(--limbs)}
 .cday.plan .dn{color:var(--ink)}
 .cday.rest .tg,.cday.past .tg{color:var(--mute);font-weight:600}
@@ -103,6 +104,8 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .dd h3{font:800 italic 26px/1 'Barlow Condensed',sans-serif;margin:0 0 4px}
 .dd ul{list-style:none;padding:0;margin:8px 0 0}.dd li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:15px}.dd li b{white-space:nowrap}
 .go-today{display:block;width:100%;margin:12px 0 4px;font-size:18px}
+.upl{display:flex;flex-wrap:wrap;gap:6px}.upb{min-height:40px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-weight:600}.upb[aria-pressed=true]{background:var(--upper);border-color:var(--upper);color:#fff}
+.go-upper{display:block;width:100%;margin:6px 0 4px;color:var(--upper);border-color:var(--upper)}
 </style>
 <main class="wrap" id="main"><p class="meta">Lade deine Daten…</p></main>
 
@@ -175,7 +178,7 @@ body.lock{overflow:hidden}
 .dp.today{border:2.5px solid var(--ink)}
 .dp .w{font-weight:700;font-size:14px}.dp .d{font-size:12px;color:var(--mute)}
 .disc{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 italic 15px 'Barlow Condensed',sans-serif;box-shadow:inset 0 0 0 5px rgba(255,255,255,.18)}
-.disc.torso{background:var(--torso)}.disc.limbs{background:var(--limbs)}.disc.rest{background:transparent;border:2px dashed var(--mute);color:var(--mute);box-shadow:none}
+.disc.torso{background:var(--torso)}.disc.limbs{background:var(--limbs)}.disc.upper{background:var(--upper)}.disc.rest{background:transparent;border:2px dashed var(--mute);color:var(--mute);box-shadow:none}
 .dp.done .disc::after{content:"✓"}.dp.done .disc{font-size:18px}
 .wl{list-style:none;padding:0;margin:0}.wl li{display:grid;grid-template-columns:5em minmax(0,1fr) auto;gap:8px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
 .wk{display:flex;gap:6px;justify-content:space-between;align-items:center;flex-wrap:wrap}
@@ -223,8 +226,9 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag'
 const nice=s=>{const d=pd(s);return WD[d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'};
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:null};
 const fk=n=>String(Math.round(n*100)/100).replace('.',',');
-const NAMES={torso:'Torso',limbs:'Limbs',rest:'Rest'},MUS={torso:['Brust','Rücken','Schulter'],limbs:['Arme','Bauch','Beine'],rest:['Erholung','Schlaf','Essen']};
-const COL={torso:'#e3203a',limbs:'#1f5fd6',rest:'#17924f'};
+const NAMES={torso:'Torso',limbs:'Limbs',upper:'Oberkörper',rest:'Rest'},MUS={torso:['Brust','Rücken','Schulter'],limbs:['Arme','Bauch','Beine'],upper:['Brust','Rücken','Schulter','Arme'],rest:['Erholung','Schlaf','Essen']};
+const COL={torso:'#e3203a',limbs:'#1f5fd6',upper:'#e8730c',rest:'#17924f'};
+const TAG={torso:'T',limbs:'L',upper:'O'};
 const opp=t=>t==='torso'?'limbs':'torso';
 const DEF={torso:[
  {id:'t1',name:'Latzug',sets:2,min:6,max:10,inc:2.5,g:'Rücken'},
@@ -263,11 +267,17 @@ function migratePlan(p){
  return p;
 }
 const plan=()=>migratePlan(S.plan)||DEF;
+// Oberkörper (seit 2026-12-10): optionales Workout außerhalb des Rhythmus. plan.upper = Liste von Übungs-IDs aus Torso/Limbs
+// (gleiche IDs → Rekorde, Kraftkarte, Verlauf zählen mit). Fehlt plan.upper (alte Pläne/Backups): alle Torso-Übungen + Arm-Übungen aus Limbs.
+const upperDef=p=>[...(p.torso||[]).map(e=>e.id),...(p.limbs||[]).filter(e=>/curl|trizeps|bizeps|hammer/i.test(e.name||'')).map(e=>e.id)];
+const upperIds=p=>Array.isArray(p.upper)?p.upper:upperDef(p);
+function exOf(ty,p=plan()){if(ty!=='upper')return p[ty]||[];const ids=new Set(upperIds(p));return[...(p.torso||[]),...(p.limbs||[])].filter(e=>ids.has(e.id))}
+const isWk=t=>t==='torso'||t==='limbs'||t==='upper';
 const grpNeed=(g,ex)=>{const n=ex.filter(e=>e.g===g).length;return Math.min(n,Math.max(1,+((plan().groups||{})[g])||n))};
 const grpOf=e=>e.g&&(plan().groups||{})[e.g]!=null?e.g:null;
 // Fortschritt eines Workouts: einzelne Übungen voll, bei Gruppen nur die N am weitesten fortgeschrittenen
 function progress(ty,s){
- const ex=plan()[ty]||[];let tot=0,dn=0;const seen=new Set();
+ const ex=exOf(ty);let tot=0,dn=0;const seen=new Set();
  for(const e of ex){const g=grpOf(e);
   if(!g){tot+=e.sets;dn+=Math.min(e.sets,setsOf(s,e.id).length);continue}
   if(seen.has(g))continue;seen.add(g);
@@ -280,11 +290,16 @@ const grpDone=(g,ex,s)=>ex.filter(e=>grpOf(e)===g&&setsOf(s,e.id).length>=e.sets
 const today=()=>ds(new Date());
 const setsOf=(s,id)=>{const o=s&&s.sets&&s.sets[id]||{};return Object.keys(o).sort((a,b)=>a-b).map(k=>o[k]).filter(Boolean)};
 const hasSets=s=>!!(s&&s.sets&&Object.values(s.sets).some(o=>o&&Object.keys(o).length));
-const trained=s=>!!(s&&(s.type==='torso'||s.type==='limbs')&&(hasSets(s)||s.manual));
+const trained=s=>!!(s&&isWk(s.type)&&(hasSets(s)||s.manual));
 const allEx=()=>[...plan().torso,...plan().limbs];
 const nSets=s=>hasSets(s)?Object.values(s.sets).reduce((a,o)=>a+Object.keys(o||{}).length,0):0;
 
-function lastTypeBefore(d){let b=null;for(const k in S.sessions)if(k<d&&trained(S.sessions[k])&&(!b||k>b))b=k;return b?S.sessions[b].type:null}
+// Rhythmus: Oberkörper an einem Trainingstag nimmt den Platz des geplanten Workouts ein (Torso/Limbs laufen weiter wie geplant),
+// Oberkörper an einem Rest-Tag zählt gar nicht für den Rhythmus.
+function lastTypeBefore(d){const rest=new Set(plan().rest||[]);let c=null;
+ for(const k of Object.keys(S.sessions).filter(k=>k<d&&trained(S.sessions[k])).sort()){const ty=S.sessions[k].type;
+  if(ty!=='upper')c=ty;else if(!rest.has(k))c=c?opp(c):'torso'}
+ return c}
 function project(from,to){
  const out={},t=today(),rest=plan().rest||[];let next=null;
  const start=from<t?from:t;
@@ -293,7 +308,7 @@ function project(from,to){
   if(d<t)r=trained(s)?{type:s.type,st:'done'}:{type:'rest',st:'past'};
   else{
    if(next===null){const lt=lastTypeBefore(t);next=lt?opp(lt):'torso'}
-   if(d===t&&s&&(s.type==='torso'||s.type==='limbs')){r={type:s.type,st:trained(s)?'done':'plan'};next=opp(s.type)}
+   if(d===t&&s&&isWk(s.type)){r={type:s.type,st:trained(s)?'done':'plan'};if(s.type!=='upper')next=opp(s.type);else if(!rest.includes(d))next=opp(next)}
    else if(rest.includes(d))r={type:'rest',st:'rest'};
    else{r={type:next,st:'plan'};next=opp(next)}
   }
@@ -342,22 +357,22 @@ function vStart(){
  const info=project(t,t)[t];
  document.documentElement.style.setProperty('--c',COL[info.type]);
  if(!selDay)selDay=t;
- let n=0,nt=0,nl=0,mins=0,nd=0;
- for(const d in p)if(p[d].st==='done'){n++;p[d].type==='torso'?nt++:nl++;const m=dur(S.sessions[d]);if(m!=null){mins+=m;nd++}}
+ let n=0,nt=0,nl=0,nu=0,mins=0,nd=0;
+ for(const d in p)if(p[d].st==='done'){n++;p[d].type==='torso'?nt++:p[d].type==='upper'?nu++:nl++;const m=dur(S.sessions[d]);if(m!=null){mins+=m;nd++}}
  let cells=['Mo','Di','Mi','Do','Fr','Sa','So'].map(w=>`<div class="wh">${w}</div>`).join('');
  const lead=(new Date(y,mo,1).getDay()+6)%7;for(let i=0;i<lead;i++)cells+='<div class="cday out"></div>';
  for(const d in p){
   const r=p[d],s=S.sessions[d],m=r.st==='done'?dur(s):null;
-  const tg=r.type==='rest'?(r.st==='rest'?'Rest':''):r.type==='torso'?'T':'L';
+  const tg=r.type==='rest'?(r.st==='rest'?'Rest':''):TAG[r.type]||'';
   const lab=r.st==='done'?NAMES[r.type]+' trainiert'+(m!=null?', '+fdur(m):''):r.st==='plan'?NAMES[r.type]+' geplant':r.st==='rest'?'Rest':'kein Training';
   cells+=`<button class="cday ${r.type} ${r.st}${d===t?' today':''}${d===selDay?' sel':''}" data-act="cal" data-d="${d}" aria-label="${nice(d)}: ${lab}"><span class="dn">${pd(d).getDate()}</span><span class="tg">${r.st==='past'?'·':tg}</span><span class="du">${fdurS(m)}</span></button>`;
  }
- const go=info.type==='rest'?'':`<button class="btn go go-today" data-view="heute">${trained(S.sessions[t])?'Heutiges Training ansehen':'Heute: '+NAMES[info.type]+' starten'}</button>`;
+ const go=(info.type==='rest'?'':`<button class="btn go go-today" data-view="heute">${trained(S.sessions[t])?'Heutiges Training ansehen':'Heute: '+NAMES[info.type]+' starten'}</button>`)+(hasSets(S.sessions[t])||info.type==='upper'?'':`<button class="btn go-upper" data-act="upper">${info.type==='rest'?'Lust auf Training? Oberkörper starten':'Oder heute: Oberkörper als Ganzes'}</button>`);
  return `${vKraftKarte(1)}${vCoach()}${go}${healthCard(t)}<div class="mh"><div><div class="meta">Trainingskalender</div><div class="cd">${MON[mo]} ${y}</div></div>
  <div class="sw"><button data-act="mon" data-d="-1" aria-label="Voriger Monat">‹</button><button data-act="mon" data-d="0">Jetzt</button><button data-act="mon" data-d="1" aria-label="Nächster Monat">›</button></div></div>
- <div class="stats"><div class="stat"><b>${n}</b><span>Trainings</span></div><div class="stat"><b>${nt} / ${nl}</b><span>Torso / Limbs</span></div><div class="stat"><b>${nd?fdurS(Math.round(mins/nd)):'–'}</b><span>Ø Dauer</span></div></div>
+ <div class="stats"><div class="stat"><b>${n}</b><span>Trainings</span></div><div class="stat"><b>${nt} / ${nl}${nu?' / '+nu:''}</b><span>Torso / Limbs${nu?' / Oberk.':''}</span></div><div class="stat"><b>${nd?fdurS(Math.round(mins/nd)):'–'}</b><span>Ø Dauer</span></div></div>
  <div class="card"><div class="cal">${cells}</div>
- <div class="leg"><span><i style="background:var(--torso)"></i>Torso trainiert</span><span><i style="background:var(--limbs)"></i>Limbs trainiert</span><span><i style="border:1.5px dashed var(--mute)"></i>geplant</span><span>Zahl unten = Dauer</span></div></div>
+ <div class="leg"><span><i style="background:var(--torso)"></i>Torso trainiert</span><span><i style="background:var(--limbs)"></i>Limbs trainiert</span>${nu?'<span><i style="background:var(--upper)"></i>Oberkörper</span>':''}<span><i style="border:1.5px dashed var(--mute)"></i>geplant</span><span>Zahl unten = Dauer</span></div></div>
  ${dayDetail(selDay,project(selDay,selDay)[selDay])}`;
 }
 function dayDetail(d,r){
@@ -383,13 +398,13 @@ function vHeute(){
  if(ty==='rest'){
   const p=project(t,addD(t,14)),nd=Object.keys(p).find(d=>d>t&&p[d].type!=='rest');
   return `<section class="hero"><div><div class="day">${WDL[pd(t).getDay()]}, ${nice(t).slice(3)}</div><div class="nm cd">Rest</div>${chips}</div>${plateSVG('rest',1)}
-  <div class="sw"><button data-act="unrest">Doch trainieren</button></div></section>
+  <div class="sw"><button data-act="unrest">Doch trainieren</button><button data-act="type" data-t="upper">Oberkörper</button></div></section>
   ${stats(0)}<p>Muskeln wachsen in der Pause. ${nd?`Als Nächstes: <b>${NAMES[p[nd].type]}</b> am ${nice(nd)}.`:''}</p>`;
  }
- const ex=plan()[ty],{tot,dn}=progress(ty,s);
+ const ex=exOf(ty),{tot,dn}=progress(ty,s);
  const curId=(ex.find(e=>setsOf(s,e.id).length<e.sets&&(!grpOf(e)||grpDone(grpOf(e),ex,s)<grpNeed(grpOf(e),ex)))||{}).id;
  let h=`<section class="hero"><div><div class="day">${WDL[pd(t).getDay()]}, ${nice(t).slice(3)}</div><div class="nm cd">${NAMES[ty]}</div>${chips}</div>${plateSVG(ty,tot?dn/tot:0)}
- <div class="sw"><button data-act="type" data-t="torso" aria-pressed="${ty==='torso'}">Torso</button><button data-act="type" data-t="limbs" aria-pressed="${ty==='limbs'}">Limbs</button>${hasSets(s)?'':'<button data-act="rest">Heute Rest</button>'}</div></section>${stats(vol(s))}`;
+ <div class="sw"><button data-act="type" data-t="torso" aria-pressed="${ty==='torso'}">Torso</button><button data-act="type" data-t="limbs" aria-pressed="${ty==='limbs'}">Limbs</button><button data-act="type" data-t="upper" aria-pressed="${ty==='upper'}">Oberkörper</button>${hasSets(s)?'':'<button data-act="rest">'+(ty==='upper'?'Doch nicht':'Heute Rest')+'</button>'}</div></section>${stats(vol(s))}`;
  if(msg&&!openEx)h+=`<p class="warn">${esc(msg)}</p>`;
  if(dn===tot&&tot)h+=`<div class="done-card"><div class="cd">Workout geschafft!</div><div>${dn} Sätze · ${fk(vol(s))} kg bewegt. Ab unter die Dusche.</div></div>`;
  h+=`<p class="hint">Tipp auf eine Übung, um deine Sätze einzutragen.</p>`;
@@ -497,7 +512,7 @@ function sheetHTML(){
 function doSet(exId,i){
  const t=today(),info=project(t,t)[t],e=allEx().find(x=>x.id===exId);if(!e)return;
  const cur=S.sessions[t]?structuredClone(S.sessions[t]):{date:t,type:info.type,sets:{}};
- if(cur.type!=='torso'&&cur.type!=='limbs')cur.type=info.type;
+ if(!isWk(cur.type))cur.type=info.type;
  cur.sets=cur.sets||{};const o={...(cur.sets[exId]||{})},k=t+'|'+exId+'|'+i;let added=false;
  const before=progress(cur.type,S.sessions[t]).done;
  if(o[i]){draft[k]={kg:fk(o[i].kg),reps:String(o[i].reps)};delete o[i];const ek=t+'|'+exId;if(i>=e.sets)extra[ek]=Math.max(extra[ek]||0,i+1-e.sets)}
@@ -703,7 +718,7 @@ function wSlope(pts){const n=pts.length,xs=pts.map(p=>pd(p.date)/864e5),mx=xs.re
 function coachTips(){
  const t=today(),T=[],info=project(t,t)[t],ty=info.type,s=S.sessions[t],nS=Object.values(S.sessions).filter(x=>trained(x)&&hasSets(x)).length,f=firstDay();
  const add=(p,ic,ti,x,btn)=>T.push({p,ic,ti,x,btn});
- const rest=new Set(plan().rest||[]),todayEx=ty==='rest'?[]:plan()[ty];
+ const rest=new Set(plan().rest||[]),todayEx=ty==='rest'?[]:exOf(ty);
 
  // Start ohne Daten
  if(!nS)add(95,'👋','Willkommen, ich bin dein Coach','Trag dein erstes Training ein. Danach sag ich dir vor jeder Einheit, wie viel du steigern kannst, und melde mich bei Rekorden und Stillstand.',ty!=='rest'?['heute','Training starten']:null);
@@ -820,7 +835,7 @@ function vWoche(){
  let strip='',list='';
  for(const d in p){
   const r=p[d],s=S.sessions[d],can=!(hasSets(s));
-  strip+=`<button class="dp${d===t?' today':''}${r.st==='done'?' done':''}" ${can?`data-act="toggle" data-d="${d}"`:'disabled'} aria-label="${nice(d)}: ${NAMES[r.type]}"><span class="w">${WD[pd(d).getDay()]}</span><span class="disc ${r.type}">${r.st==='done'?'':r.type==='rest'?'R':r.type[0].toUpperCase()}</span><span class="d">${pad(pd(d).getDate())}.</span></button>`;
+  strip+=`<button class="dp${d===t?' today':''}${r.st==='done'?' done':''}" ${can?`data-act="toggle" data-d="${d}"`:'disabled'} aria-label="${nice(d)}: ${NAMES[r.type]}"><span class="w">${WD[pd(d).getDay()]}</span><span class="disc ${r.type}">${r.st==='done'?'':r.type==='rest'?'R':TAG[r.type]}</span><span class="d">${pad(pd(d).getDate())}.</span></button>`;
   const lab={done:hasSets(s)?`erledigt · ${nSets(s)} Sätze`:'erledigt',past:'frei',rest:'Rest geplant',plan:d===t?'heute':'geplant'}[r.st];
   list+=`<li><b>${nice(d)}</b><span>${NAMES[r.type]}</span><span class="meta">${lab}</span></li>`;
  }
@@ -930,7 +945,11 @@ function vPlan(){
  ${gn.map(n=>{const m=ex.filter(e=>e.g===n);return `<div class="pg"><div class="gh">${esc(n)}: <input inputmode="numeric" data-gneed="${esc(n)}" value="${esc(gs[n])}" aria-label="${esc(n)}: Anzahl Übungen pro Training"> von ${m.length} pro Training</div>
  ${m.map(e=>pe(g,e)).join('')}<button class="btn" data-act="add" data-g="${g}" data-grp="${esc(n)}" style="margin-top:6px">+ ${esc(n)}-Übung</button></div>`}).join('')}
  <button class="btn" data-act="add" data-g="${g}" style="margin-top:8px">+ Übung</button></div>`};
- return `${vProfile()}${grp('torso')}${grp('limbs')}
+ const upS=new Set(upperIds(pDraft)),upEx=exOf('upper',pDraft),upN=(()=>{const gs=pDraft.groups||{};let n=0;const seen=new Set();for(const e of upEx){const g=e.g&&gs[e.g]!=null?e.g:null;if(!g){n+=+e.sets||0;continue}if(seen.has(g))continue;seen.add(g);const m=upEx.filter(x=>x.g===g),k=Math.min(m.length,Math.max(1,+gs[g]||m.length));n+=Math.round(m.reduce((a,x)=>a+(+x.sets||0),0)/m.length*k)}return n})();
+ const upTxt=`<h2>Oberkörper <span class="meta">(optional)</span></h2><div class="card"><p class="meta" style="margin-top:0">Für ein Extra-Workout ab und zu. An einem Trainingstag ersetzt es das geplante Workout, an einem Rest-Tag ist es extra. Torso → Limbs → Rest läuft danach wie geplant weiter. Sätze und Wdh. kommen von der Übung oben.</p>
+ <div class="upl">${['torso','limbs'].map(g=>pDraft[g].map(e=>`<button class="upb" data-act="uptog" data-id="${esc(e.id)}" aria-pressed="${upS.has(e.id)}">${upS.has(e.id)?'✓ ':''}${esc(e.name)}</button>`).join('')).join('')}</div>
+ <p class="meta" style="margin-bottom:0">${upEx.length} Übungen · ca. ${upN} Sätze</p></div>`;
+ return `${vProfile()}${grp('torso')}${grp('limbs')}${upTxt}
  <h2>Pausentimer</h2><div class="card"><label class="meta" for="ptimer">Sekunden</label><input id="ptimer" inputmode="numeric" value="${esc(pDraft.timer||180)}"></div>
  <p><button class="btn go" data-act="saveplan">Plan speichern</button> <span class="meta" id="pmsg"></span></p>
  ${vIOS()}
@@ -941,6 +960,7 @@ function savePlan(){
  const p=structuredClone(pDraft);let bad=false;
  for(const g of ['torso','limbs'])p[g]=p[g].map(e=>{const o={id:e.id,name:String(e.name).trim()||'Übung',sets:Math.round(num(e.sets)),min:Math.round(num(e.min)),max:Math.round(num(e.max)),inc:num(e.inc)};if(e.g)o.g=e.g;if(!(o.sets>0&&o.min>0&&o.max>=o.min&&o.inc>=0))bad=true;return o});
  const gs={};for(const n in p.groups||{}){const c=[...p.torso,...p.limbs].filter(e=>e.g===n).length,v=Math.round(num(p.groups[n]));if(!c)continue;if(!(v>0))bad=true;gs[n]=Math.min(c,v||1)}p.groups=gs;
+ if(p.upper){const ok=new Set([...p.torso,...p.limbs].map(e=>e.id));p.upper=p.upper.filter(id=>ok.has(id))}
  p.timer=Math.round(num($('#ptimer').value))||180;
  if(bad){$('#pmsg').textContent='Bitte Zahlen prüfen (Sätze > 0, max ≥ min).';return}
  S.plan=p;pDraft=null;save('config','plan',p);render();$('#pmsg').textContent='Gespeichert.';
@@ -1117,7 +1137,10 @@ document.addEventListener('click',ev=>{
  else if(a==='addset'){const e=allEx().find(x=>x.id===openEx);if(!e)return;const k=t+'|'+e.id;extra[k]=rowsOf(e,t,S.sessions[t])+1-e.sets;render();const ins=document.querySelectorAll('.sheet .set:not(.done) input[data-f=kg]');ins.length&&ins[ins.length-1].scrollIntoView({block:'center',behavior:'smooth'})}
  else if(a==='delset'){const k=t+'|'+openEx;extra[k]=Math.max(0,(extra[k]||0)-1);render()}
  else if(a==='type'){const cur=S.sessions[t]?structuredClone(S.sessions[t]):{date:t,sets:{}};cur.type=b.dataset.t;delete cur.manual;S.sessions[t]=cur;render();save('sessions',t,cur)}
+ else if(a==='upper'){const cur=S.sessions[t]?structuredClone(S.sessions[t]):{date:t,sets:{}};cur.type='upper';delete cur.manual;S.sessions[t]=cur;view='heute';msg='';render();scrollTo(0,0);save('sessions',t,cur)}
+ else if(a==='rest'&&S.sessions[t]&&S.sessions[t].type==='upper'&&!hasSets(S.sessions[t])){delete S.sessions[t];render();remove('sessions',t)}
  else if(a==='rest'||a==='unrest')toggleDay(t);
+ else if(a==='uptog'&&pDraft){const ids=new Set(upperIds(pDraft)),id=b.dataset.id;ids.has(id)?ids.delete(id):ids.add(id);pDraft.upper=[...ids];render()}
  else if(a==='toggle')toggleDay(b.dataset.d);
  else if(a==='hsel'){histEx=b.dataset.ex;render();const f=$('#exsel');f&&f.scrollIntoView({block:'start',behavior:'smooth'})}
  else if(a==='cal'){selDay=b.dataset.d;render()}
