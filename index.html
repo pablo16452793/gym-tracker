@@ -76,7 +76,8 @@ input,select{font:16px Barlow,sans-serif;min-height:46px;width:100%;border:1.5px
 .stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .stat b{display:block;font:800 italic 30px/1 'Barlow Condensed',sans-serif}.stat span{font-size:13px;color:var(--mute)}
 .done-card{border-radius:20px;padding:18px;margin:12px 0;background:var(--ink);color:var(--bg);text-align:center}
-.done-card .cd{font-size:40px;color:var(--gold)}
+.done-card .cd{font-size:40px;color:var(--gold)}.done-card .btn{margin-top:12px;min-height:38px;background:transparent;color:inherit;border-color:currentColor}
+.endwk{width:100%;margin-top:14px;border-style:dashed}
 .warn{background:color-mix(in srgb,var(--torso) 14%,var(--card));color:var(--ink);padding:10px 12px;border-radius:12px;font-size:14px;border-left:4px solid var(--torso)}
 </style>
 
@@ -290,6 +291,8 @@ const grpDone=(g,ex,s)=>ex.filter(e=>grpOf(e)===g&&setsOf(s,e.id).length>=e.sets
 const today=()=>ds(new Date());
 const setsOf=(s,id)=>{const o=s&&s.sets&&s.sets[id]||{};return Object.keys(o).sort((a,b)=>a-b).map(k=>o[k]).filter(Boolean)};
 const hasSets=s=>!!(s&&s.sets&&Object.values(s.sets).some(o=>o&&Object.keys(o).length));
+// Workout vorzeitig beenden (seit 2026-12-19): optionales Feld s.ended (Zeitstempel ms). Alte Daten haben es nicht.
+const isEnded=s=>!!(s&&s.ended&&hasSets(s));
 const trained=s=>!!(s&&isWk(s.type)&&(hasSets(s)||s.manual));
 const allEx=()=>[...plan().torso,...plan().limbs];
 const nSets=s=>hasSets(s)?Object.values(s.sets).reduce((a,o)=>a+Object.keys(o||{}).length,0):0;
@@ -401,12 +404,13 @@ function vHeute(){
   <div class="sw"><button data-act="unrest">Doch trainieren</button><button data-act="type" data-t="upper">Oberkörper</button></div></section>
   ${stats(0)}<p>Muskeln wachsen in der Pause. ${nd?`Als Nächstes: <b>${NAMES[p[nd].type]}</b> am ${nice(nd)}.`:''}</p>`;
  }
- const ex=exOf(ty),{tot,dn}=progress(ty,s);
- const curId=(ex.find(e=>setsOf(s,e.id).length<e.sets&&(!grpOf(e)||grpDone(grpOf(e),ex,s)<grpNeed(grpOf(e),ex)))||{}).id;
+ const ex=exOf(ty),{tot,dn}=progress(ty,s),ended=isEnded(s)&&dn<tot;
+ const curId=ended?null:(ex.find(e=>setsOf(s,e.id).length<e.sets&&(!grpOf(e)||grpDone(grpOf(e),ex,s)<grpNeed(grpOf(e),ex)))||{}).id;
  let h=`<section class="hero"><div><div class="day">${WDL[pd(t).getDay()]}, ${nice(t).slice(3)}</div><div class="nm cd">${NAMES[ty]}</div>${chips}</div>${plateSVG(ty,tot?dn/tot:0)}
  <div class="sw"><button data-act="type" data-t="torso" aria-pressed="${ty==='torso'}">Torso</button><button data-act="type" data-t="limbs" aria-pressed="${ty==='limbs'}">Limbs</button><button data-act="type" data-t="upper" aria-pressed="${ty==='upper'}">Oberkörper</button>${hasSets(s)?'':'<button data-act="rest">'+(ty==='upper'?'Doch nicht':'Heute Rest')+'</button>'}</div></section>${stats(vol(s))}`;
  if(msg&&!openEx)h+=`<p class="warn">${esc(msg)}</p>`;
  if(dn===tot&&tot)h+=`<div class="done-card"><div class="cd">Workout geschafft!</div><div>${dn} Sätze · ${fk(vol(s))} kg bewegt. Ab unter die Dusche.</div></div>`;
+ else if(ended)h+=`<div class="done-card"><div class="cd">Workout beendet</div><div>${dn} von ${tot} Sätzen · ${fk(vol(s))} kg bewegt${dur(s)!=null?' · '+fdur(dur(s)):''}. Der Rest fällt heute weg.</div><button class="btn" data-act="resume">Doch weitertrainieren</button></div>`;
  h+=`<p class="hint">Tipp auf eine Übung, um deine Sätze einzutragen.</p>`;
  let no=0;const seen=new Set();
  for(const e of ex){const g=grpOf(e);
@@ -418,6 +422,7 @@ function vHeute(){
   <span class="cnt">${Math.min(fd,need)}<small> / ${need} Übungen</small></span></button>
   ${op?`<div class="gl">${m.map((x,j)=>exRow(x,t,s,j,x.id===curId,String.fromCharCode(97+j))).join('')}</div>`:''}</div>`;
  }
+ if(!ended&&dn<tot&&hasSets(s))h+=`<button class="btn endwk" data-act="endwk">Workout beenden</button><p class="hint" style="margin-top:6px">Keine Zeit mehr? Beende das Training, die restlichen Übungen fallen heute weg.</p>`;
  return h;
 }
 /* ---------- Kraft-Vergleich ----------
@@ -520,7 +525,7 @@ function doSet(exId,i){
  else{
   const dr=draft[k]||{},kg=num(dr.kg)??suggest(e,t).kg??null,reps=num(dr.reps);
   if(kg==null||reps==null){msg='Trag Gewicht und Wiederholungen ein, dann ✓.';render();return}
-  const pb=prevBest1rm(exId,t);o[i]={kg,reps:Math.round(reps),t:Date.now()};delete draft[k];startTimer();added=true;
+  const pb=prevBest1rm(exId,t);o[i]={kg,reps:Math.round(reps),t:Date.now()};delete draft[k];delete cur.ended;startTimer();added=true;
   // Rekord = bestes geschätztes 1RM (Epley, wie im Kraft-Vergleich) schlägt alle früheren Trainings und die übrigen Sätze von heute
   const v=e1rm(o[i]);if(pb>0&&v>pb+1e-9&&!Object.values(cur.sets[exId]||{}).some(x=>x&&e1rm(x)>=v))toast('Neuer Rekord! '+fk(kg)+' kg × '+o[i].reps+' · 1RM '+r1(v)+' kg',3500);
  }
@@ -731,7 +736,10 @@ function coachTips(){
   add(70,'🛌','Heute ist Rest',`Muskeln wachsen in der Pause.${nd?` Weiter geht’s ${dDiff(t,nd)===1?'morgen':nice(nd)} mit <b>${NAMES[p[nd].type]}</b>.`:''} Heute: gut schlafen und ca. ${curBW()?fk(Math.round(curBW()*1.8))+' g':'1,6–2 g pro kg Körpergewicht'} Eiweiß essen.`);
  }else{
   const pr=progress(ty,s),prs=prsIn(t,t);
-  if(pr.done){
+  if(!pr.done&&isEnded(s)){
+   const left=[],sg=new Set();for(const e of todayEx){const g=grpOf(e);if(!g){if(setsOf(s,e.id).length<e.sets)left.push(e.name)}else if(!sg.has(g)){sg.add(g);if(grpDone(g,todayEx,s)<grpNeed(g,todayEx))left.push(g)}}
+   add(75,'🏁',`${NAMES[ty]} beendet`,`${pr.dn} von ${pr.tot} Sätzen, ${fk(vol(s))} kg bewegt${dur(s)!=null?' in '+fdur(dur(s)):''}.${prs.length?` <b>${prs.length} Rekord${prs.length>1?'e':''}</b>: ${esc(listTxt(uniqNames(prs)))}.`:''}${left.length?` Ausgelassen: ${esc(listTxt(left))}. Lieber kurz als gar nicht.`:''}`);
+  }else if(pr.done){
    add(75,'🏁',`${NAMES[ty]} erledigt`,`${nSets(s)} Sätze, ${fk(vol(s))} kg bewegt${dur(s)!=null?' in '+fdur(dur(s)):''}.${prs.length?` <b>${prs.length} Rekord${prs.length>1?'e':''}</b>: ${esc(listTxt(uniqNames(prs)))}. Stark!`:' Kein neuer Rekord heute, aber Konstanz bringt’s.'}`);
   }else{
    const tg=todayEx.map(e=>({e,sg:suggest(e,t)})).filter(o=>o.sg.txt&&setsOf(s,o.e.id).length<o.e.sets).sort((a,b)=>(b.sg.up?1:0)-(a.sg.up?1:0)).slice(0,3);
@@ -1141,6 +1149,8 @@ document.addEventListener('click',ev=>{
  else if(a==='upper'){const cur=S.sessions[t]?structuredClone(S.sessions[t]):{date:t,sets:{}};cur.type='upper';delete cur.manual;S.sessions[t]=cur;view='heute';msg='';render();scrollTo(0,0);save('sessions',t,cur)}
  else if(a==='rest'&&S.sessions[t]&&S.sessions[t].type==='upper'&&!hasSets(S.sessions[t])){delete S.sessions[t];render();remove('sessions',t)}
  else if(a==='rest'||a==='unrest')toggleDay(t);
+ else if(a==='endwk'&&hasSets(S.sessions[t])){const cur=structuredClone(S.sessions[t]);cur.ended=Date.now();cur.updated=Date.now();S.sessions[t]=cur;stopTimer();msg='';render();save('sessions',t,cur);toast('Workout beendet')}
+ else if(a==='resume'&&S.sessions[t]){const cur=structuredClone(S.sessions[t]);delete cur.ended;cur.updated=Date.now();S.sessions[t]=cur;render();save('sessions',t,cur)}
  else if(a==='uptog'&&pDraft){const ids=new Set(upperIds(pDraft)),id=b.dataset.id;ids.has(id)?ids.delete(id):ids.add(id);pDraft.upper=[...ids];render()}
  else if(a==='toggle')toggleDay(b.dataset.d);
  else if(a==='hsel'){histEx=b.dataset.ex;render();const f=$('#exsel');f&&f.scrollIntoView({block:'start',behavior:'smooth'})}
