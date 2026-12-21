@@ -237,6 +237,7 @@ const DEF={torso:[
  {id:'t3',name:'Enges Rudern',sets:2,min:6,max:10,inc:2.5,g:'Rücken'},
  {id:'t4',name:'Butterfly',sets:2,min:8,max:12,inc:2.5},
  {id:'t5',name:'Breites Rudern',sets:2,min:6,max:10,inc:2.5,g:'Rücken'},
+ {id:'t9',name:'Schulterpresse (Hammer Strength)',sets:2,min:6,max:10,inc:2.5},
  {id:'t6',name:'Seitliche Schulter',sets:3,min:10,max:15,inc:1},
  {id:'t7',name:'Hintere Schulter',sets:2,min:10,max:15,inc:1},
  {id:'t8',name:'Überzüge',sets:2,min:8,max:12,inc:2.5,g:'Rücken'}],
@@ -267,7 +268,19 @@ function migratePlan(p){
  }
  return p;
 }
-const plan=()=>migratePlan(S.plan)||DEF;
+// Schulterpresse (seit 2026-12-21): gespeicherte Pläne bekommen sie einmalig vor „Seitliche Schulter“ (Merker p.added, damit Löschen im Plan-Tab hält).
+function addShoulderPress(p){
+ if(!p||!Array.isArray(p.torso))return p;
+ p.added=Array.isArray(p.added)?p.added:[];if(p.added.includes('spress'))return p;
+ p.added.push('spress');
+ if(![...p.torso,...(p.limbs||[])].some(e=>/schulterpresse|schulterdr|shoulder press/i.test(e.name||''))){
+  const ids=new Set([...p.torso,...(p.limbs||[])].map(e=>e.id)),id=ids.has('t9')?'tspress':'t9',ex={id,name:'Schulterpresse (Hammer Strength)',sets:2,min:6,max:10,inc:2.5};
+  const i=p.torso.findIndex(e=>/seitliche schulter|seitheben/i.test(e.name||''));p.torso.splice(i<0?p.torso.length:i,0,ex);
+  if(Array.isArray(p.upper)&&!p.upper.includes(id))p.upper.push(id);
+ }
+ return p;
+}
+const plan=()=>addShoulderPress(migratePlan(S.plan))||DEF;
 // Oberkörper (seit 2026-12-10): optionales Workout außerhalb des Rhythmus. plan.upper = Liste von Übungs-IDs aus Torso/Limbs
 // (gleiche IDs → Rekorde, Kraftkarte, Verlauf zählen mit). Fehlt plan.upper (alte Pläne/Backups): alle Torso-Übungen + Arm-Übungen aus Limbs.
 const upperDef=p=>[...(p.torso||[]).map(e=>e.id),...(p.limbs||[]).filter(e=>/curl|trizeps|bizeps|hammer/i.test(e.name||'')).map(e=>e.id)];
@@ -433,7 +446,7 @@ const STD=[
  [['latzug','lat pull','pulldown'],.95,'up'],[['überzug','überzüg','pullover'],.6,'up'],[['brustpresse','chest press','bankdr','bench'],1.0,'up'],
  [['enges rudern','seated row','kabelrudern'],.95,'up'],[['breites rudern','rudern','row'],.85,'up'],
  [['butterfly','fly','flys'],.75,'up'],[['seitliche schulter','seitheben','lateral'],.2,'up'],
- [['hintere schulter','reverse','rear'],.17,'up'],[['schulterdr','shoulder press'],.7,'up'],
+ [['hintere schulter','reverse','rear'],.17,'up'],[['schulterdr','schulterpresse','shoulder press'],.7,'up'],
  [['crunch','bauch'],.9,'core'],[['beinstrecker','leg ext'],1.0,'low'],[['beinbeuger','leg curl'],.75,'low'],
  [['wade','calf'],1.3,'low'],[['beinpresse','leg press'],2.5,'low'],[['kniebeuge','squat'],1.4,'low'],
  [['preacher','scott'],.21,'up'],[['hammer'],.4,'up'],[['curl'],.45,'up'],
