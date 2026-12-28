@@ -253,7 +253,7 @@ limbs:[
  {id:'l6',name:'Beinstrecker',sets:2,min:8,max:12,inc:2.5,g:'Beine'},
  {id:'l7',name:'Beinbeuger',sets:2,min:8,max:12,inc:2.5,g:'Beine'},
  {id:'l8',name:'Waden',sets:2,min:8,max:12,inc:2.5,g:'Beine'}],
-rest:[],timer:180,groups:{'Rücken':3,'Schulter':2,'Brust':2,'Bizeps':3,'Trizeps':3,'Bauch':1,'Beine':3},added:['spress','sgrp','bgrp','utri','dbham','lgrp']};
+rest:[],timer:180,groups:{'Rücken':3,'Schulter':2,'Brust':2,'Bizeps':2,'Trizeps':2,'Bauch':1,'Beine':3},added:['spress','sgrp','bgrp','utri','dbham','lgrp','arm2']};
 {let d='2026-12-08';for(let i=0;i<400;i++){DEF.rest.push(d);d=addD(d,3)}}
 
 let openEx=null;const extra={},openGrp=new Set();
@@ -336,7 +336,7 @@ function addDbHammer(p){
  }
  return p;
 }
-// Kacheln in Limbs (seit 2026-12-28): Bizeps, Trizeps, Bauch, Beine nach Hauptmuskel. Anders als bei Torso bleiben alle Übungen im Training (Anzahl = alle).
+// Kacheln in Limbs (seit 2026-12-28): Bizeps, Trizeps, Bauch, Beine nach Hauptmuskel. Bauch und Beine: alle Übungen; Bizeps und Trizeps: 2 pro Training (armPick, Merker 'arm2').
 // Reihenfolge im Plan bleibt gleich (wichtig für die Vorermüdung alter Sätze ohne Uhrzeit).
 const LGRP={biceps:'Bizeps',triceps:'Trizeps',abs:'Bauch',obl:'Bauch',quad:'Beine',ham:'Beine',glute:'Beine',calf:'Beine'};
 function addLimbGroups(p){
@@ -346,7 +346,13 @@ function addLimbGroups(p){
  p.limbs.forEach(e=>{const mu=!e.g&&musclesFor(e.name),g=mu&&LGRP[mu.m[0]];if(g&&(p.groups[g]==null||mine.has(g))){e.g=g;mine.add(g);p.groups[g]=p.limbs.filter(x=>x.g===g).length}});
  return p;
 }
-const plan=()=>addLimbGroups(addDbHammer(addUniPushdown(addChestGroup(addShoulderGroup(addShoulderPress(migratePlan(S.plan)))))))||DEF;
+function armPick(p){
+ if(!p||!Array.isArray(p.limbs)||p.added.includes('arm2'))return p;
+ p.added.push('arm2');
+ for(const g of ['Bizeps','Trizeps']){const n=p.limbs.filter(e=>e.g===g).length;if(n>2&&+p.groups[g]===n)p.groups[g]=2}
+ return p;
+}
+const plan=()=>armPick(addLimbGroups(addDbHammer(addUniPushdown(addChestGroup(addShoulderGroup(addShoulderPress(migratePlan(S.plan))))))))||DEF;
 // Oberkörper (seit 2026-12-10): optionales Workout außerhalb des Rhythmus. plan.upper = Liste von Übungs-IDs aus Torso/Limbs
 // (gleiche IDs → Rekorde, Kraftkarte, Verlauf zählen mit). Fehlt plan.upper (alte Pläne/Backups): alle Torso-Übungen + Arm-Übungen aus Limbs.
 const upperDef=p=>[...(p.torso||[]).map(e=>e.id),...(p.limbs||[]).filter(e=>/curl|trizeps|bizeps|hammer/i.test(e.name||'')).map(e=>e.id)];
