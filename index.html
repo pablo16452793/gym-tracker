@@ -227,7 +227,7 @@ const WD=['So','Mo','Di','Mi','Do','Fr','Sa'],WDL=['Sonntag','Montag','Dienstag'
 const nice=s=>{const d=pd(s);return WD[d.getDay()]+' '+pad(d.getDate())+'.'+pad(d.getMonth()+1)+'.'};
 const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isFinite(n)?n:null};
 const fk=n=>String(Math.round(n*100)/100).replace('.',',');
-const NAMES={torso:'Torso',limbs:'Limbs',upper:'Oberkörper',rest:'Rest'},MUS={torso:['Brust','Rücken','Schulter'],limbs:['Arme','Bauch','Beine'],upper:['Brust','Rücken','Schulter','Arme'],rest:['Erholung','Schlaf','Essen']};
+const NAMES={torso:'Torso',limbs:'Limbs',upper:'Oberkörper',rest:'Rest'},MUS={torso:['Brust','Rücken','Schulter'],limbs:['Bizeps','Trizeps','Bauch','Beine'],upper:['Brust','Rücken','Schulter','Arme'],rest:['Erholung','Schlaf','Essen']};
 const COL={torso:'#e3203a',limbs:'#1f5fd6',upper:'#e8730c',rest:'#17924f'};
 const TAG={torso:'T',limbs:'L',upper:'O'};
 const opp=t=>t==='torso'?'limbs':'torso';
@@ -243,17 +243,17 @@ const DEF={torso:[
  {id:'t7',name:'Hintere Schulter',sets:2,min:10,max:15,inc:1,g:'Schulter'},
  {id:'t8',name:'Überzüge',sets:2,min:8,max:12,inc:2.5,g:'Rücken'}],
 limbs:[
- {id:'l1',name:'Preacher Curls',sets:3,min:8,max:12,inc:1},
- {id:'l2',name:'Trizeps Pushdown',sets:2,min:8,max:12,inc:2.5},
- {id:'l9',name:'Unilaterale Trizeps Pushdowns am Kabel',sets:2,min:8,max:12,inc:2.5},
- {id:'l3',name:'Hammer Curls am Kabel',sets:2,min:8,max:12,inc:2.5},
- {id:'l10',name:'Hammer Curls mit Kurzhanteln',sets:2,min:8,max:12,inc:2},
- {id:'l4',name:'Trizeps Extension an der Smith',sets:2,min:8,max:12,inc:2.5},
- {id:'l5',name:'Cable Crunches',sets:3,min:10,max:15,inc:2.5},
- {id:'l6',name:'Beinstrecker',sets:2,min:8,max:12,inc:2.5},
- {id:'l7',name:'Beinbeuger',sets:2,min:8,max:12,inc:2.5},
- {id:'l8',name:'Waden',sets:2,min:8,max:12,inc:2.5}],
-rest:[],timer:180,groups:{'Rücken':3,'Schulter':2,'Brust':2},added:['spress','sgrp','bgrp','utri','dbham']};
+ {id:'l1',name:'Preacher Curls',sets:3,min:8,max:12,inc:1,g:'Bizeps'},
+ {id:'l2',name:'Trizeps Pushdown',sets:2,min:8,max:12,inc:2.5,g:'Trizeps'},
+ {id:'l9',name:'Unilaterale Trizeps Pushdowns am Kabel',sets:2,min:8,max:12,inc:2.5,g:'Trizeps'},
+ {id:'l3',name:'Hammer Curls am Kabel',sets:2,min:8,max:12,inc:2.5,g:'Bizeps'},
+ {id:'l10',name:'Hammer Curls mit Kurzhanteln',sets:2,min:8,max:12,inc:2,g:'Bizeps'},
+ {id:'l4',name:'Trizeps Extension an der Smith',sets:2,min:8,max:12,inc:2.5,g:'Trizeps'},
+ {id:'l5',name:'Cable Crunches',sets:3,min:10,max:15,inc:2.5,g:'Bauch'},
+ {id:'l6',name:'Beinstrecker',sets:2,min:8,max:12,inc:2.5,g:'Beine'},
+ {id:'l7',name:'Beinbeuger',sets:2,min:8,max:12,inc:2.5,g:'Beine'},
+ {id:'l8',name:'Waden',sets:2,min:8,max:12,inc:2.5,g:'Beine'}],
+rest:[],timer:180,groups:{'Rücken':3,'Schulter':2,'Brust':2,'Bizeps':3,'Trizeps':3,'Bauch':1,'Beine':3},added:['spress','sgrp','bgrp','utri','dbham','lgrp']};
 {let d='2026-12-08';for(let i=0;i<400;i++){DEF.rest.push(d);d=addD(d,3)}}
 
 let openEx=null;const extra={},openGrp=new Set();
@@ -336,7 +336,17 @@ function addDbHammer(p){
  }
  return p;
 }
-const plan=()=>addDbHammer(addUniPushdown(addChestGroup(addShoulderGroup(addShoulderPress(migratePlan(S.plan))))))||DEF;
+// Kacheln in Limbs (seit 2026-12-28): Bizeps, Trizeps, Bauch, Beine nach Hauptmuskel. Anders als bei Torso bleiben alle Übungen im Training (Anzahl = alle).
+// Reihenfolge im Plan bleibt gleich (wichtig für die Vorermüdung alter Sätze ohne Uhrzeit).
+const LGRP={biceps:'Bizeps',triceps:'Trizeps',abs:'Bauch',obl:'Bauch',quad:'Beine',ham:'Beine',glute:'Beine',calf:'Beine'};
+function addLimbGroups(p){
+ if(!p||!Array.isArray(p.limbs))return p;
+ p.added=Array.isArray(p.added)?p.added:[];if(p.added.includes('lgrp'))return p;
+ p.added.push('lgrp');p.groups=p.groups||{};const mine=new Set();
+ p.limbs.forEach(e=>{const mu=!e.g&&musclesFor(e.name),g=mu&&LGRP[mu.m[0]];if(g&&(p.groups[g]==null||mine.has(g))){e.g=g;mine.add(g);p.groups[g]=p.limbs.filter(x=>x.g===g).length}});
+ return p;
+}
+const plan=()=>addLimbGroups(addDbHammer(addUniPushdown(addChestGroup(addShoulderGroup(addShoulderPress(migratePlan(S.plan)))))))||DEF;
 // Oberkörper (seit 2026-12-10): optionales Workout außerhalb des Rhythmus. plan.upper = Liste von Übungs-IDs aus Torso/Limbs
 // (gleiche IDs → Rekorde, Kraftkarte, Verlauf zählen mit). Fehlt plan.upper (alte Pläne/Backups): alle Torso-Übungen + Arm-Übungen aus Limbs.
 const upperDef=p=>[...(p.torso||[]).map(e=>e.id),...(p.limbs||[]).filter(e=>/curl|trizeps|bizeps|hammer/i.test(e.name||'')).map(e=>e.id)];
@@ -500,8 +510,8 @@ function vHeute(){
   if(seen.has(g))continue;seen.add(g);
   const m=ex.filter(x=>grpOf(x)===g),need=grpNeed(g,ex),fd=grpDone(g,ex,s),fin=fd>=need,op=openGrp.has(g),cur=m.some(x=>x.id===curId);no++;
   h+=`<div class="grp${op?' open':''}"><button class="exr${cur&&!op?' cur':''}${fin?' fin':''}" data-act="grp" data-g="${esc(g)}" aria-expanded="${op}" aria-label="${esc(g)}, ${Math.min(fd,need)} von ${need} Übungen"><span class="no">${fin?'✓':no}</span>
-  <span><h3>${esc(g)} <span class="car">${op?'▴':'▾'}</span></h3><span class="meta">${need} von ${m.length} zur Auswahl: ${m.map(x=>esc(x.name)).join(', ')}</span></span>
-  <span class="cnt">${Math.min(fd,need)}<small> / ${need} Übungen</small></span></button>
+  <span><h3>${esc(g)} <span class="car">${op?'▴':'▾'}</span></h3><span class="meta">${need<m.length?need+' von '+m.length+' zur Auswahl: ':''}${m.map(x=>esc(x.name)).join(', ')}</span></span>
+  <span class="cnt">${Math.min(fd,need)}<small> / ${need} ${need===1?'Übung':'Übungen'}</small></span></button>
   ${op?`<div class="gl">${m.map((x,j)=>exRow(x,t,s,j,x.id===curId,String.fromCharCode(97+j))).join('')}</div>`:''}</div>`;
  }
  if(!ended&&dn<tot&&hasSets(s))h+=`<button class="btn endwk" data-act="endwk">Workout beenden</button><p class="hint" style="margin-top:6px">Keine Zeit mehr? Beende das Training, die restlichen Übungen fallen heute weg.</p>`;
@@ -852,7 +862,7 @@ function coachTips(){
  }else{
   const pr=progress(ty,s),prs=prsIn(t,t);
   if(!pr.done&&isEnded(s)){
-   const left=[],sg=new Set();for(const e of todayEx){const g=grpOf(e);if(!g){if(setsOf(s,e.id).length<e.sets)left.push(e.name)}else if(!sg.has(g)){sg.add(g);if(grpDone(g,todayEx,s)<grpNeed(g,todayEx))left.push(g)}}
+   const left=[],sg=new Set();for(const e of todayEx){const g=grpOf(e);if(!g){if(setsOf(s,e.id).length<e.sets)left.push(e.name)}else if(!sg.has(g)){sg.add(g);const m=todayEx.filter(x=>grpOf(x)===g),nd=grpNeed(g,todayEx);if(grpDone(g,todayEx,s)<nd){if(nd<m.length)left.push(g);else m.forEach(x=>{if(setsOf(s,x.id).length<x.sets)left.push(x.name)})}}}
    add(75,'🏁',`${NAMES[ty]} beendet`,`${pr.dn} von ${pr.tot} Sätzen, ${fk(vol(s))} kg bewegt${dur(s)!=null?' in '+fdur(dur(s)):''}.${prs.length?` <b>${prs.length} Rekord${prs.length>1?'e':''}</b>: ${esc(listTxt(uniqNames(prs)))}.`:''}${left.length?` Ausgelassen: ${esc(listTxt(left))}. Lieber kurz als gar nicht.`:''}`);
   }else if(pr.done){
    add(75,'🏁',`${NAMES[ty]} erledigt`,`${nSets(s)} Sätze, ${fk(vol(s))} kg bewegt${dur(s)!=null?' in '+fdur(dur(s)):''}.${prs.length?` <b>${prs.length} Rekord${prs.length>1?'e':''}</b>: ${esc(listTxt(uniqNames(prs)))}. Stark!`:' Kein neuer Rekord heute, aber Konstanz bringt’s.'}`);
@@ -1279,7 +1289,7 @@ document.addEventListener('click',ev=>{
  else if(a==='mon'){monOff=+b.dataset.d?monOff+(+b.dataset.d):0;selDay=null;render()}
  else if(a==='wk'){weekOff=+b.dataset.d?weekOff+(+b.dataset.d):0;render()}
  else if(a==='bw'){const kg=num($('#bw').value);if(kg==null||kg<20||kg>400)return;const o={date:t,kg};S.weights[t]=o;render();save('weights',t,o);toast('Gewicht gespeichert')}
- else if(a==='add'){const g=b.dataset.g,o={id:g[0]+Date.now().toString(36),name:'Neue Übung',sets:2,min:8,max:12,inc:2.5};if(b.dataset.grp)o.g=b.dataset.grp;pDraft[g].push(o);render()}
+ else if(a==='add'){const g=b.dataset.g,o={id:g[0]+Date.now().toString(36),name:'Neue Übung',sets:2,min:8,max:12,inc:2.5};const gr=b.dataset.grp;if(gr){o.g=gr;const c=pDraft[g].filter(e=>e.g===gr).length;if(pDraft.groups&&num(pDraft.groups[gr])>=c)pDraft.groups[gr]=c+1}pDraft[g].push(o);render()}
  else if(a==='del'){const g=b.dataset.g;pDraft[g]=pDraft[g].filter(e=>e.id!==b.dataset.id);render()}
  else if(a==='saveplan')savePlan();
  else if(a==='saveprof')saveProfile();
