@@ -247,12 +247,13 @@ limbs:[
  {id:'l2',name:'Trizeps Pushdown',sets:2,min:8,max:12,inc:2.5},
  {id:'l9',name:'Unilaterale Trizeps Pushdowns am Kabel',sets:2,min:8,max:12,inc:2.5},
  {id:'l3',name:'Hammer Curls am Kabel',sets:2,min:8,max:12,inc:2.5},
+ {id:'l10',name:'Hammer Curls mit Kurzhanteln',sets:2,min:8,max:12,inc:2},
  {id:'l4',name:'Trizeps Extension an der Smith',sets:2,min:8,max:12,inc:2.5},
  {id:'l5',name:'Cable Crunches',sets:3,min:10,max:15,inc:2.5},
  {id:'l6',name:'Beinstrecker',sets:2,min:8,max:12,inc:2.5},
  {id:'l7',name:'Beinbeuger',sets:2,min:8,max:12,inc:2.5},
  {id:'l8',name:'Waden',sets:2,min:8,max:12,inc:2.5}],
-rest:[],timer:180,groups:{'Rücken':3,'Schulter':2,'Brust':2},added:['spress','sgrp','bgrp','utri']};
+rest:[],timer:180,groups:{'Rücken':3,'Schulter':2,'Brust':2},added:['spress','sgrp','bgrp','utri','dbham']};
 {let d='2026-12-08';for(let i=0;i<400;i++){DEF.rest.push(d);d=addD(d,3)}}
 
 let openEx=null;const extra={},openGrp=new Set();
@@ -307,7 +308,7 @@ function addChestGroup(p){
 }
 // Unilaterale Trizeps Pushdowns (seit 2026-12-28): zusätzliche Übung in Limbs direkt nach dem Trizeps Pushdown, kg pro Arm. Einmalig (Merker 'utri').
 // „unilateral“ enthält „lateral“ (Seitheben) → vor der Stichwortsuche in „einarmig“ umwandeln
-const exKey=n=>String(n||'').toLowerCase().replace(/unilateral/g,'einarmig');
+const exKey=n=>(isDbHam(n)?'kurzhantel-hammer ':'')+String(n||'').toLowerCase().replace(/unilateral/g,'einarmig');
 const isUni=n=>/unilateral|einarmig/i.test(n||'');
 function addUniPushdown(p){
  if(!p||!Array.isArray(p.limbs))return p;
@@ -321,7 +322,21 @@ function addUniPushdown(p){
  }
  return p;
 }
-const plan=()=>addUniPushdown(addChestGroup(addShoulderGroup(addShoulderPress(migratePlan(S.plan)))))||DEF;
+// Hammer Curls mit Kurzhanteln (seit 2026-12-28): zusätzlich in Limbs direkt nach den Hammer Curls am Kabel, kg pro Hantel, Steigerung 2 kg. Einmalig (Merker 'dbham').
+const isDbHam=n=>/hammer/i.test(n||'')&&/kurzhantel|dumbbell/i.test(n);
+function addDbHammer(p){
+ if(!p||!Array.isArray(p.limbs))return p;
+ p.added=Array.isArray(p.added)?p.added:[];if(p.added.includes('dbham'))return p;
+ p.added.push('dbham');
+ const all=[...(p.torso||[]),...p.limbs];
+ if(!all.some(e=>isDbHam(e.name))){
+  const id=all.some(e=>e.id==='l10')?'ldbham':'l10';let i=p.limbs.findIndex(e=>/hammer/i.test(e.name||''));if(i<0)i=p.limbs.findIndex(e=>/curl/i.test(e.name||'')&&!/bein|leg/i.test(e.name));
+  p.limbs.splice(i<0?p.limbs.length:i+1,0,{id,name:'Hammer Curls mit Kurzhanteln',sets:2,min:8,max:12,inc:2});
+  if(Array.isArray(p.upper)&&!p.upper.includes(id))p.upper.push(id);
+ }
+ return p;
+}
+const plan=()=>addDbHammer(addUniPushdown(addChestGroup(addShoulderGroup(addShoulderPress(migratePlan(S.plan))))))||DEF;
 // Oberkörper (seit 2026-12-10): optionales Workout außerhalb des Rhythmus. plan.upper = Liste von Übungs-IDs aus Torso/Limbs
 // (gleiche IDs → Rekorde, Kraftkarte, Verlauf zählen mit). Fehlt plan.upper (alte Pläne/Backups): alle Torso-Übungen + Arm-Übungen aus Limbs.
 const upperDef=p=>[...(p.torso||[]).map(e=>e.id),...(p.limbs||[]).filter(e=>/curl|trizeps|bizeps|hammer/i.test(e.name||'')).map(e=>e.id)];
@@ -496,6 +511,7 @@ function vHeute(){
  Median-Verhältnis 1RM/Körpergewicht (Männer, ~75 kg, 20–39 J., trainierende Leute), an öffentlichen Strength-Standards orientiert.
  Wert pro Seite/Hantel bei einarmigen Übungen.
  Unilaterale Trizeps Pushdowns: kg pro Arm, Annahme = halber Wert vom beidarmigen Pushdown.
+ Hammer Curls mit Kurzhanteln: kg pro Hantel, 23 kg 1RM bei 75 kg (strengthlevel.com, Intermediate).
  Preacher Curls: einarmig mit Kurzhantel, Gewicht pro Arm (Elias, 10.12.2026). lo = untere Kategorie (für Frauen-Faktor). */
 const STD=[
  [['latzug','lat pull','pulldown'],.95,'up'],[['überzug','überzüg','pullover'],.6,'up'],[['schrägbank','incline'],.8,'up'],[['brustpresse','chest press','bankdr','bench'],1.0,'up'],
@@ -504,7 +520,7 @@ const STD=[
  [['hintere schulter','reverse','rear'],.17,'up'],[['schulterdr','schulterpresse','shoulder press'],.7,'up'],
  [['crunch','bauch'],.9,'core'],[['beinstrecker','leg ext'],1.0,'low'],[['beinbeuger','leg curl'],.75,'low'],
  [['wade','calf'],1.3,'low'],[['beinpresse','leg press'],2.5,'low'],[['kniebeuge','squat'],1.4,'low'],
- [['preacher','scott'],.21,'up'],[['hammer'],.4,'up'],[['curl'],.45,'up'],
+ [['preacher','scott'],.21,'up'],[['kurzhantel-hammer'],.31,'up'],[['hammer'],.4,'up'],[['curl'],.45,'up'],
  [['einarmige trizeps','einarmiges trizeps'],.28,'up'],[['pushdown','trizepsdr'],.55,'up'],[['trizeps','tricep','skull','french'],.55,'up']];
 const stdFor=name=>{const n=exKey(name);for(const [k,m,c] of STD)if(k.some(x=>n.includes(x)))return{m,c};return null};
 const e1rm=x=>x&&x.kg>0&&x.reps>0?x.kg*(x.reps<=1?1:1+Math.min(x.reps,20)/30):0;
@@ -600,7 +616,7 @@ function sheetHTML(){
  const t=today(),e=openEx&&allEx().find(x=>x.id===openEx);if(!e)return'';
  const s=S.sessions[t],o=s&&s.sets&&s.sets[e.id]||{},sg=suggest(e,t,true),adj=adjSets(s,e.id),pb=prevBest1rm(e.id,t),n=rowsOf(e,t,s),note=(S.notes||{})[e.id]||'';
  let h=`<div class="sheet-bg" data-act="close"></div><section class="sheet" role="dialog" aria-modal="true" aria-label="${esc(e.name)}"><div class="grip"></div>
- <div class="sh"><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.${isUni(e.name)?' · pro Arm, kg pro Arm eintragen':''}</span></div><button class="x" data-act="close" aria-label="Schließen">×</button></div>${musRow(e)}${kvHTML(e)}
+ <div class="sh"><div><h3>${esc(e.name)}</h3><span class="meta">${esc(e.sets)} Sätze · ${esc(e.min)}–${esc(e.max)} Wdh.${isUni(e.name)?' · pro Arm, kg pro Arm eintragen':isDbHam(e.name)?' · kg pro Hantel eintragen':''}</span></div><button class="x" data-act="close" aria-label="Schließen">×</button></div>${musRow(e)}${kvHTML(e)}
  <label class="note"><span>Notiz</span><input data-note="${esc(e.id)}" value="${esc(note)}" placeholder="z. B. Sitzhöhe 4, Griff eng" maxlength="300" enterkeyhint="done"></label>${stagHTML(e)}${(()=>{const p=e1Pts(e.id);return p.length?`<details class="pdev"${p.length>1?' open':''}><summary>Entwicklung${devTxt(p)?': '+devTxt(p):''}</summary><div class="fig sm" id="fp"><svg></svg></div></details>`:''})()}
  <div class="last">${sg.last?`Letztes Mal (${nice(sg.date)}): <b>${esc(sg.last)}</b>`:'Erstes Mal: such dir ein Gewicht, das du sauber schaffst.'}</div>${sg.txt?`<div class="sug">${esc(sg.txt)}</div>`:''}${sg.why?`<div class="meta" style="margin-top:4px">Ziel angepasst: du bist ${sg.why}.</div>`:''}${fatHTML(e,s)}`;
  for(let i=0;i<n;i++){
